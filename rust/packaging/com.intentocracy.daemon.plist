@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.intentocracy.daemon</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>__HOME__/.intentocracy/bin/intentocracyd</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>ThrottleInterval</key>
+    <integer>10</integer>
+    <key>WorkingDirectory</key>
+    <string>__HOME__</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>HOME</key>
+        <string>__HOME__</string>
+        <key>INTENTOCRACY_HOME</key>
+        <string>__HOME__/.intentocracy</string>
+        <key>PATH</key>
+        <string>__HOME__/.local/bin:__HOME__/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    </dict>
+    <key>StandardOutPath</key>
+    <string>__HOME__/.intentocracy/logs/daemon.out.log</string>
+    <key>StandardErrorPath</key>
+    <string>__HOME__/.intentocracy/logs/daemon.err.log</string>
+</dict>
+</plist>

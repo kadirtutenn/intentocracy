@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Intentocracy Mandate",
+  "type": "object",
+  "required": [
+    "mandate_id",
+    "mission",
+    "success",
+    "constraints",
+    "authority",
+    "permissions",
+    "budget",
+    "verification",
+    "return_contract"
+  ],
+  "properties": {
+    "mandate_id": {
+      "type": "string"
+    },
+    "intent_id": {
+      "type": "string"
+    },
+    "mission_id": {
+      "type": "string"
+    },
+    "task_id": {
+      "type": "string"
+    },
+    "mission": {
+      "type": "string"
+    },
+    "success": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "constraints": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "inputs": {
+      "type": "array"
+    },
+    "artifact_refs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "authority": {
+      "type": "object"
+    },
+    "permissions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "skills": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "budget": {
+      "type": "object"
+    },
+    "deadline": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "verification": {
+      "type": "object"
+    },
+    "termination_conditions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "return_contract": {
+      "type": "object"
+    }
+  }
+}

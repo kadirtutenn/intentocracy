@@ -1,0 +1,14 @@
+.DS_Store
+.env
+.pytest_cache/
+__pycache__/
+.venv/
+*.db
+.superpowers/
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+!.env.example
+private/

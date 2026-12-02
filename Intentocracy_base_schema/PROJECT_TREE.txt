@@ -1,0 +1,36 @@
+Intentocracy/
+├── README.md
+├── MASTER_PROMPT.md
+├── GOAL.md
+├── AGENTS.md
+├── ARCHITECTURE.md
+├── CONSTITUTION.md
+├── IMPLEMENTATION_SPEC.md
+├── DATABASE_SPEC.md
+├── MEMORY_SPEC.md
+├── ROUTING_SPEC.md
+├── OLLAYA_SPEC.md
+├── EVALUATION_SPEC.md
+├── SECURITY_SPEC.md
+├── ADAPTER_SPEC.md
+├── MAC_APP_SPEC.md
+├── SELF_IMPROVEMENT_SPEC.md
+├── WORKFLOW_SPEC.md
+├── OBSERVABILITY_SPEC.md
+├── GLOSSARY.md
+├── schemas/
+│   ├── agent-manifest.schema.json
+│   ├── intent.schema.json
+│   ├── mandate.schema.json
+│   ├── run.schema.json
+│   ├── skill-manifest.schema.json
+│   ├── routing-decision.schema.json
+│   ├── evaluation.schema.json
+│   └── memory-document.schema.json
+└── examples/
+    ├── intent.example.yaml
+    ├── mandate.example.yaml
+    ├── routing-decision.example.json
+    ├── reverse-engineering-mandate.example.yaml
+    ├── memory-promotion.example.yaml
+    └── session-start.example.yaml

@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Intentocracy Memory Document",
+  "type": "object",
+  "required": [
+    "memory_id",
+    "entity_type",
+    "entity_id",
+    "text",
+    "content_hash"
+  ],
+  "properties": {
+    "memory_id": {
+      "type": "string"
+    },
+    "entity_type": {
+      "type": "string"
+    },
+    "entity_id": {
+      "type": "string"
+    },
+    "project_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "text": {
+      "type": "string"
+    },
+    "content_hash": {
+      "type": "string"
+    },
+    "confidence": {
+      "type": "number"
+    },
+    "created_at": {
+      "type": "string"
+    },
+    "last_verified_at": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "superseded_by": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "metadata": {
+      "type": "object"
+    }
+  }
+}

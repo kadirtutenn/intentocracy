@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Intentocracy Skill Manifest",
+  "type": "object",
+  "required": [
+    "skill_id",
+    "version",
+    "description",
+    "task_types"
+  ],
+  "properties": {
+    "skill_id": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "task_types": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "inputs": {
+      "type": "array"
+    },
+    "outputs": {
+      "type": "array"
+    },
+    "dependencies": {
+      "type": "array"
+    },
+    "permissions": {
+      "type": "array"
+    },
+    "compatible_agents": {
+      "type": "array"
+    },
+    "estimated_context_cost": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "historical_skill_lift": {
+      "type": [
+        "number",
+        "null"
+      ]
+    }
+  }
+}

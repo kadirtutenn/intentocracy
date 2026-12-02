@@ -1,0 +1,1 @@
+{"type": "error", "timestamp": 1, "sessionID": "s", "error": {"name": "APIError", "data": {"message": "Upstream request failed: An active OpenCode Go subscription is required to use Go models.", "statusCode": 403, "isRetryable": false}}}

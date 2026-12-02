@@ -1,0 +1,26 @@
+{"query": "where does the system stop retrying when the same mandate keeps failing identically", "file": "src/intentocracy/breakers.py", "symbol": "blocked_reason"}
+{"query": "how are token and wall time costs normalized and compared across candidate agents", "file": "src/intentocracy/router.py", "symbol": "economic_scores"}
+{"query": "how is the risk of an intent decided from hard keyword rules in English and Turkish", "file": "src/intentocracy/classify.py", "symbol": "rule_risk"}
+{"query": "which privileged capabilities does the text of a request need", "file": "src/intentocracy/security.py", "symbol": "required_capabilities"}
+{"query": "how are secrets scrubbed from output before it is stored", "file": "src/intentocracy/security.py", "symbol": "redact"}
+{"query": "how is a sandbox profile built so a runtime cannot write outside its working directory", "file": "src/intentocracy/sandbox.py", "symbol": "profile"}
+{"query": "how does a worktree get prepared for an agent run", "file": "src/intentocracy/workspace.py", "symbol": "prepare"}
+{"query": "how do we list the files an agent changed ignoring caches", "file": "src/intentocracy/workspace.py", "symbol": "changes"}
+{"query": "how are lessons retrieved for a new task using hybrid search", "file": "src/intentocracy/memory.py", "symbol": "lessons_for"}
+{"query": "reciprocal rank fusion of full text and vector results", "file": "src/intentocracy/memory.py", "symbol": "rrf"}
+{"query": "how does the workflow cache decide a cached plan is no longer valid", "file": "src/intentocracy/workflows.py", "symbol": "invalid_reason"}
+{"query": "how is a champion agent promoted for a bucket and demoted after repeated failures", "file": "src/intentocracy/champions.py", "symbol": "champion"}
+{"query": "how does the night ministry decide whether it may run a job now", "file": "src/intentocracy/night.py", "symbol": "idle_reason"}
+{"query": "how does auto tuning get rolled back when quality regresses", "file": "src/intentocracy/improve.py", "symbol": "rollback"}
+{"query": "when is a swarm allowed to start and what proves routing is reliable", "file": "src/intentocracy/swarm.py", "symbol": "readiness"}
+{"query": "how do we parse the structured JSON result a worker returns", "file": "src/intentocracy/mandate.py", "symbol": "parse_worker_return"}
+{"query": "how does discovery find model variants for each runtime", "file": "src/intentocracy/registry.py", "symbol": "variants"}
+{"query": "how is a provider failure classified as unsupported or quota problem", "file": "src/intentocracy/registry.py", "symbol": "classify_failure"}
+{"query": "how does an illegal mission state transition get rejected", "file": "src/intentocracy/states.py", "symbol": "transition"}
+{"query": "what makes a failed run count against an agent's reputation", "file": "src/intentocracy/verify.py", "symbol": "counts_for_merit"}
+{"query": "how do we infer which test command a project uses", "file": "src/intentocracy/verify.py", "symbol": "infer_checks"}
+{"query": "how are the token telemetry fields normalized across runtimes", "file": "src/intentocracy/adapters.py", "symbol": "usage2"}
+{"query": "how do unfiltered specialists get blocked from privileged grants", "file": "src/intentocracy/security.py", "symbol": "grant"}
+{"query": "how does the daemon check the control token on requests", "file": "src/intentocracy/daemon.py", "symbol": "_authorized"}
+{"query": "how is the final decision to accept or reject a run made from execution and verification status", "file": "src/intentocracy/verify.py", "symbol": "acceptance"}
+{"query": "how does the system estimate retry limits and bound autonomous retries", "file": "src/intentocracy/breakers.py", "symbol": "retry_stop_reason"}

@@ -1,0 +1,267 @@
+{
+ "nodes": [
+  {
+   "id": "api",
+   "label": "HTTP API / daemon (daemon.py)",
+   "group": "ingress",
+   "kind": "entry"
+  },
+  {
+   "id": "cli",
+   "label": "CLI (cli.py)",
+   "group": "ingress",
+   "kind": "entry"
+  },
+  {
+   "id": "ingress",
+   "label": "Ingress (ingress.py, intent.py)",
+   "group": "ingress",
+   "kind": "module"
+  },
+  {
+   "id": "classify",
+   "label": "Classifier (classify.py)",
+   "group": "decide",
+   "kind": "module"
+  },
+  {
+   "id": "ollaya",
+   "label": "Ollaya typed decisions (ollaya.py, plane.py)",
+   "group": "decide",
+   "kind": "module"
+  },
+  {
+   "id": "gates",
+   "label": "Gates and security (gates.py, security.py)",
+   "group": "govern",
+   "kind": "module"
+  },
+  {
+   "id": "router",
+   "label": "Router (router.py, routerpolicy.py, priors.py)",
+   "group": "decide",
+   "kind": "module"
+  },
+  {
+   "id": "registry",
+   "label": "Agent registry (registry.py, breakers.py)",
+   "group": "capability",
+   "kind": "module"
+  },
+  {
+   "id": "skills",
+   "label": "Skills and vault (skills.py, skillrouter.py, vault.py)",
+   "group": "capability",
+   "kind": "module"
+  },
+  {
+   "id": "context",
+   "label": "Context compiler (context.py, autocompact.py)",
+   "group": "context",
+   "kind": "module"
+  },
+  {
+   "id": "memory",
+   "label": "Memory (memory.py, retrieval.py)",
+   "group": "context",
+   "kind": "module"
+  },
+  {
+   "id": "mandate",
+   "label": "Mandate (mandate.py)",
+   "group": "execute",
+   "kind": "module"
+  },
+  {
+   "id": "lanes",
+   "label": "Agent lanes (lanes.py)",
+   "group": "execute",
+   "kind": "module"
+  },
+  {
+   "id": "orchestrator",
+   "label": "Orchestrator (orchestrator.py, manager.py)",
+   "group": "execute",
+   "kind": "module"
+  },
+  {
+   "id": "adapters",
+   "label": "Executor adapters (adapters.py, sandbox.py)",
+   "group": "execute",
+   "kind": "module"
+  },
+  {
+   "id": "workspace",
+   "label": "Worktrees (workspace.py)",
+   "group": "execute",
+   "kind": "module"
+  },
+  {
+   "id": "verify",
+   "label": "Verification (verify.py, commitgate.py)",
+   "group": "verify",
+   "kind": "module"
+  },
+  {
+   "id": "ledger",
+   "label": "Ledger: SQLite (db.py)",
+   "group": "state",
+   "kind": "store"
+  },
+  {
+   "id": "learning",
+   "label": "Learning (champions.py, night.py, improve.py)",
+   "group": "learn",
+   "kind": "module"
+  },
+  {
+   "id": "feed",
+   "label": "Event feed (feed.py, ctxtel.py)",
+   "group": "observe",
+   "kind": "module"
+  },
+  {
+   "id": "ui",
+   "label": "Mac app / dashboard",
+   "group": "ingress",
+   "kind": "external"
+  }
+ ],
+ "edges": [
+  {
+   "from": "ui",
+   "to": "api",
+   "label": "HTTP"
+  },
+  {
+   "from": "cli",
+   "to": "api",
+   "label": ""
+  },
+  {
+   "from": "api",
+   "to": "ingress",
+   "label": "intent"
+  },
+  {
+   "from": "ingress",
+   "to": "classify",
+   "label": ""
+  },
+  {
+   "from": "classify",
+   "to": "ollaya",
+   "label": "low confidence"
+  },
+  {
+   "from": "classify",
+   "to": "gates",
+   "label": "risk"
+  },
+  {
+   "from": "gates",
+   "to": "router",
+   "label": "allowed"
+  },
+  {
+   "from": "registry",
+   "to": "router",
+   "label": "healthy agents"
+  },
+  {
+   "from": "router",
+   "to": "orchestrator",
+   "label": "selected agent"
+  },
+  {
+   "from": "orchestrator",
+   "to": "context",
+   "label": "compile"
+  },
+  {
+   "from": "context",
+   "to": "memory",
+   "label": "lessons"
+  },
+  {
+   "from": "context",
+   "to": "skills",
+   "label": "skills, notes"
+  },
+  {
+   "from": "context",
+   "to": "mandate",
+   "label": "bounded context"
+  },
+  {
+   "from": "orchestrator",
+   "to": "mandate",
+   "label": ""
+  },
+  {
+   "from": "orchestrator",
+   "to": "lanes",
+   "label": "agent slot"
+  },
+  {
+   "from": "mandate",
+   "to": "adapters",
+   "label": "prompt"
+  },
+  {
+   "from": "adapters",
+   "to": "workspace",
+   "label": "isolated worktree"
+  },
+  {
+   "from": "adapters",
+   "to": "verify",
+   "label": "result"
+  },
+  {
+   "from": "verify",
+   "to": "ledger",
+   "label": "evaluation"
+  },
+  {
+   "from": "orchestrator",
+   "to": "ledger",
+   "label": "runs, events"
+  },
+  {
+   "from": "verify",
+   "to": "learning",
+   "label": "verified outcome"
+  },
+  {
+   "from": "learning",
+   "to": "router",
+   "label": "merit, champions"
+  },
+  {
+   "from": "learning",
+   "to": "memory",
+   "label": "lessons"
+  },
+  {
+   "from": "ledger",
+   "to": "feed",
+   "label": "events"
+  },
+  {
+   "from": "feed",
+   "to": "api",
+   "label": "SSE / logs"
+  },
+  {
+   "from": "router",
+   "to": "ledger",
+   "label": "routing decision"
+  },
+  {
+   "from": "ollaya",
+   "to": "gates",
+   "label": "bounded verdicts"
+  }
+ ]
+}

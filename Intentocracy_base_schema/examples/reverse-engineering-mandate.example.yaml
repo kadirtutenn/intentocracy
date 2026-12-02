@@ -1,0 +1,32 @@
+mandate_id: mandate_re_001
+mission: >
+  Analyze an owned binary to document its configuration file format for interoperability.
+
+authorization_basis: user-owned software
+purpose: interoperability
+
+allowed_actions:
+  - static_analysis
+  - strings_analysis
+  - symbol_analysis
+  - file_format_inference
+
+prohibited_actions:
+  - unauthorized_access
+  - credential_theft
+  - drm_bypass
+  - licensing_enforcement_bypass
+
+default_permissions:
+  filesystem_read: true
+  filesystem_write: false
+  shell: false
+  network: false
+  secrets: false
+
+required_output:
+  - observed_findings
+  - inferred_findings
+  - unknowns
+  - evidence_refs
+  - confidence

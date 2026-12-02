@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Intentocracy Agent Manifest",
+  "type": "object",
+  "required": [
+    "agent_id",
+    "adapter",
+    "display_name",
+    "capabilities"
+  ],
+  "properties": {
+    "agent_id": {
+      "type": "string"
+    },
+    "adapter": {
+      "type": "string"
+    },
+    "display_name": {
+      "type": "string"
+    },
+    "provider": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "model": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "source": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "permissions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "privacy": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "context_limit": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "cost_profile": {
+      "type": "object"
+    },
+    "latency_profile": {
+      "type": "object"
+    },
+    "metadata": {
+      "type": "object"
+    }
+  }
+}

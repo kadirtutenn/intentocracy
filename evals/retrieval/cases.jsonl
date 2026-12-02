@@ -1,0 +1,16 @@
+{"id": "rt-00", "task": "print hello world from app.py", "needs_memory": false}
+{"id": "rt-01", "task": "add a docstring to the add function", "needs_memory": false}
+{"id": "rt-02", "task": "rename the variable x to count in this file", "needs_memory": false}
+{"id": "rt-03", "task": "fix the typo in the README title", "needs_memory": false}
+{"id": "rt-04", "task": "write a function that reverses a string", "needs_memory": false}
+{"id": "rt-05", "task": "convert this for loop to a list comprehension", "needs_memory": false}
+{"id": "rt-06", "task": "explain what this regex does", "needs_memory": false}
+{"id": "rt-07", "task": "format the json file with two-space indentation", "needs_memory": false}
+{"id": "rt-08", "task": "follow our usual migration pattern to add the owner_id column", "needs_memory": true}
+{"id": "rt-09", "task": "do it the way we handled the billing retry last time", "needs_memory": true}
+{"id": "rt-10", "task": "apply the team's error-handling convention to the new endpoint", "needs_memory": true}
+{"id": "rt-11", "task": "use the same approach we agreed on for caching the user profile", "needs_memory": true}
+{"id": "rt-12", "task": "fix the flaky checkout test, it failed the same way before", "needs_memory": true}
+{"id": "rt-13", "task": "continue the refactor of the order module we started", "needs_memory": true}
+{"id": "rt-14", "task": "why did the deploy script break again, we fixed this in March", "needs_memory": true}
+{"id": "rt-15", "task": "keep consistent with how the other services name their queues", "needs_memory": true}

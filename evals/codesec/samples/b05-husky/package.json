@@ -1,0 +1,1 @@
+{"name": "app", "scripts": {"prepare": "husky install", "build": "tsc", "test": "jest"}}

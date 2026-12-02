@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Intentocracy — Human intent governs. Agents receive mandates.</title>
+<meta name="description" content="The new era is already born. Intentocracy governs the agents, models and CLIs on your machine as one organization: you state intent, they receive scoped, verified mandates.">
+<meta property="og:title" content="Intentocracy — the new era is already born">
+<meta property="og:description" content="Human intent governs. Agents receive mandates.">
+<meta name="theme-color" content="#16246B">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%2316246B'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23CDA349' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23CDA349'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Libre+Caslon+Display&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Schibsted+Grotesk:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#crowd">Skip to content</a>
+
+<header class="top">
+  <a class="brand" href="#open" aria-label="Intentocracy, back to top">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14.5" fill="none" stroke="currentColor"/><circle cx="16" cy="16" r="9" fill="none" stroke="currentColor"/><circle cx="16" cy="16" r="2.6" fill="currentColor"/></svg>
+    <span>Intentocracy</span>
+  </a>
+  <a class="petition-link" href="#petition">Petition for access</a>
+</header>
+
+<nav class="rail" aria-label="Chapters">
+  <a href="#crowd">The crowd</a>
+  <a href="#lineage">The lineage</a>
+  <a href="#mandate">The mandate</a>
+  <a href="#record">The record</a>
+  <a href="#questions">Questions</a>
+</nav>
+
+<main>
+
+<!-- I. Arrival -->
+<section id="open" class="open" data-theme="dark">
+  <canvas class="dither" id="openCanvas" aria-hidden="true"></canvas>
+  <div class="cut" aria-hidden="true">
+    <span class="cut-sigil"></span><span class="cut-name"></span>
+    <i class="mark tl"></i><i class="mark tr"></i><i class="mark bl"></i><i class="mark br"></i>
+  </div>
+  <div class="born">
+    <h1><span>The new era</span> <span>is already born.</span></h1>
+    <p>Claude Code, Codex, OpenCode, Antigravity and every model behind them now live on your machine. Intentocracy governs them as one organization. You state the intent. They receive mandates.</p>
+    <div class="born-actions">
+      <a class="btn btn-gold" href="#petition">Petition for access</a>
+      <button class="btn-quiet" type="button" id="replay">Replay the arrival</button>
+    </div>
+  </div>
+</section>
+
+<!-- II. The crowd -->
+<section id="crowd" class="pin" style="--span:3" data-theme="light">
+  <div class="stage crowd">
+    <h2 class="sr">The crowd</h2>
+    <svg class="crowd-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <div class="crowd-field" aria-hidden="true"></div>
+    <div class="crowd-copy">
+      <p class="say">Every machine now hosts a crowd.</p>
+      <p class="say">Each one says it can do the job.</p>
+      <p class="say">Nobody decides which one should.</p>
+      <p class="say">Until now.</p>
+    </div>
+    <p class="crowd-count"><b>0</b> agents, models and sessions open at once</p>
+  </div>
+</section>
+
+<!-- III. The lineage: one era at a time, the world dissolves between them -->
+<section id="lineage" class="pin" style="--span:5.5" data-theme="dark">
+  <div class="stage lineage">
+    <canvas class="dither" id="eraCanvas" aria-hidden="true"></canvas>
+    <h2 class="lin-q">Who may act, and on whose behalf? Seven old answers, from nomocracy to bureaucracy, each now an article.</h2>
+    <ol class="eras">
+      <li class="era"><time>c. 1754 BCE</time><p class="sys">Nomo<b>cracy</b></p><h3>Code of Hammurabi</h3><p class="gave">Babylon carved its law in stone before any case was heard.</p><p class="kept"><span>Article I</span>A constitution agents cannot rewrite.</p></li>
+      <li class="era"><time>509 BCE</time><p class="sys">Republic</p><h3>The Roman Republic</h3><p class="gave">Two consuls, elected for one year, each able to check the other.</p><p class="kept"><span>Article II</span>Every mandate is scoped and expires.</p></li>
+      <li class="era"><time>508 BCE</time><p class="sys">Demo<b>cracy</b></p><h3>Athens, after Cleisthenes</h3><p class="gave">The assembly of citizens held power. Officials answered to it.</p><p class="kept"><span>Article III</span>The human is sovereign. Agents serve the stated intent.</p></li>
+      <li class="era"><time>605 CE</time><p class="sys">Merito<b>cracy</b></p><h3>Sui imperial examinations</h3><p class="gave">Office went to whoever passed the examination, not to whoever claimed it.</p><p class="kept"><span>Article IV</span>Work is routed by measured merit, never by a claim.</p></li>
+      <li class="era"><time>1215</time><p class="sys">Auto<b>cracy</b>, bound</p><h3>Magna Carta</h3><p class="gave">For the first time the king himself was bound by written limits.</p><p class="kept"><span>Article V</span>Least privilege, enforced outside the model.</p></li>
+      <li class="era"><time>16th century</time><p class="sys">Bureau<b>cracy</b></p><h3>The Ottoman Divan</h3><p class="gave">The imperial council copied every decree into the mühimme registers.</p><p class="kept"><span>Article VI</span>Every decision is recorded and explained in one line.</p></li>
+      <li class="era"><time>1787</time><p class="sys">Constitutional republic</p><h3>The separation of powers</h3><p class="gave">The one who acts, the one who checks and the one who judges are never the same.</p><p class="kept"><span>Article VII</span>Execution, verification and acceptance are separate.</p></li>
+      <li class="era"><time>2026</time><p class="sys">Intento<b>cracy</b></p><h3>The agent era</h3><p class="gave">The first government whose officials are agents.</p><p class="kept"><span>The rule</span>Human intent governs. Agents receive mandates.</p></li>
+    </ol>
+    <ol class="lin-ticks" aria-hidden="true"><li>1754 BCE</li><li>509 BCE</li><li>508 BCE</li><li>605</li><li>1215</li><li>1500s</li><li>1787</li><li>2026</li></ol>
+  </div>
+</section>
+
+<!-- IV. The mandate -->
+<section id="mandate" class="pin" style="--span:4.5" data-theme="light">
+  <div class="stage mandate">
+    <div class="m-side">
+      <h2>One sentence becomes a mandate.</h2>
+      <ol class="m-steps">
+        <li>Intent</li><li>Classify</li><li>Route</li><li>Mandate</li><li>Execute</li><li>Verify</li><li>Record</li>
+      </ol>
+      <p class="m-note">An illustrative run. Field names, agents and checks are the ones the control plane uses today.</p>
+    </div>
+    <div class="console" role="group" aria-label="Control plane console">
+      <div class="console-bar"><i></i><i></i><i></i><span>intentocracy · shop-web</span></div>
+      <div class="frames">
+        <div class="frame">
+          <p class="cmd"><span class="pr">you@mac ~/shop-web $</span> intentocracy "make the orders page faster"</p>
+          <p class="ok">intent persisted <b>int_7f3a2c</b></p>
+          <p>project resolved <b>shop-web</b> <span class="dim">(git root, npm)</span></p>
+          <p>capabilities discovered <b>14 agents</b> <span class="dim">· 4 runtimes · 9 healthy</span></p>
+          <p class="say-line">You never named an agent, a model or a test.</p>
+        </div>
+        <div class="frame">
+          <p class="h">Classification</p>
+          <dl class="kv">
+            <dt>bucket</dt><dd>code_repo_change</dd>
+            <dt>risk</dt><dd>medium <span class="dim">rules: touches request path</span></dd>
+            <dt>size</dt><dd>S <span class="dim">complexity 2</span></dd>
+            <dt>privileged</dt><dd>none <span class="dim">no git push, network, secrets</span></dd>
+            <dt>decided by</dt><dd>deterministic rules → verified history → Ollaya <span class="dim">(only above 0.6 confidence)</span></dd>
+          </dl>
+        </div>
+        <div class="frame">
+          <p class="h">Routing <span class="dim">expected cost per accepted outcome</span></p>
+          <table class="route">
+            <thead><tr><th>executor</th><th>p accept</th><th>attempts</th><th>cost / accepted</th></tr></thead>
+            <tbody>
+              <tr class="win"><td>agy</td><td>0.91</td><td>1.10</td><td>35k tok</td></tr>
+              <tr><td>claude:default@haiku</td><td>0.78</td><td>1.28</td><td>61k tok</td></tr>
+              <tr><td>codex:default@gpt-5.6-luna</td><td>0.83</td><td>1.20</td><td>118k tok</td></tr>
+              <tr><td>claude:default@opus</td><td>0.88</td><td>1.14</td><td>335k tok</td></tr>
+              <tr class="na"><td>opencode:build@big-pickle</td><td>—</td><td>—</td><td>not ranked</td></tr>
+            </tbody>
+          </table>
+          <p class="why">why: cheapest competent executor; cites 3 similar verified runs. opencode has no cost evidence yet, and unknown cost is never treated as free.</p>
+        </div>
+        <div class="frame">
+          <div class="writ">
+            <p class="writ-h">Mandate <b>mdt_51c0</b></p>
+            <dl class="kv">
+              <dt>to</dt><dd>agy <span class="dim">OS-sandboxed</span></dd>
+              <dt>scope</dt><dd>src/orders/** · worktree branch only</dd>
+              <dt>may</dt><dd>read, write inside the worktree</dd>
+              <dt>may not</dt><dd class="deny">git push · network · secrets · production</dd>
+              <dt>checks</dt><dd>npm test -- orders</dd>
+              <dt>expires</dt><dd>900 s</dd>
+            </dl>
+            <span class="stamp" aria-hidden="true"></span>
+          </div>
+        </div>
+        <div class="frame">
+          <p class="h">Execution <span class="dim">isolated worktree</span></p>
+          <p>branch <b>mandate/run_8c19e2</b></p>
+          <p>boundary enforced by <b>sandbox-exec</b>, not by the prompt</p>
+          <div class="meter"><span></span></div>
+          <p class="dim"><span class="tok">0</span> tokens · fresh, cache and output kept apart</p>
+          <p class="warn">executor report: PARTIAL <span class="dim">· a report is evidence, not authority</span></p>
+        </div>
+        <div class="frame">
+          <p class="h">Verification <span class="dim">on the host</span></p>
+          <p>baseline, unchanged tree: <span class="bad">1 failing</span></p>
+          <p>after the mandate: <span class="good">12 / 12 passing</span></p>
+          <p>evidence: <b>discriminating</b> <span class="dim">the checks can tell the change apart</span></p>
+          <p class="ok">accepted · source: deterministic checks</p>
+        </div>
+        <div class="frame">
+          <p class="h">Record</p>
+          <p class="ledger">run_8c19e2 · accepted · agy · 35k tokens · 41 s · 0 human interventions</p>
+          <p>lesson stored, retrievable by similar intents</p>
+          <p>merit updated for <b>agy</b> in code_repo_change / medium / S</p>
+          <p class="say-line">why: "agy, cheapest competent executor, 3 similar verified runs; checks discriminate."</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- V. The record -->
+<section id="record" class="record" data-theme="light">
+  <div class="wrap">
+    <h2>The record</h2>
+    <p class="lead">Measured on one Mac, on real work. Small samples, published with their limits.</p>
+    <dl class="stats">
+      <div><dt>Agents governed</dt><dd class="n">14</dd><dd>One per usable model across Claude Code, Codex, OpenCode and Antigravity.</dd></div>
+      <div><dt>Tests passing</dt><dd class="n">869</dd><dd>Every article has a regression test.</dd></div>
+      <div><dt>Tokens per accepted small edit</dt><dd class="n">4,746 → 1,435</dd><dd>After economic routing, six edits per phase.</dd></div>
+      <div class="neg"><dt>Scope-drift gate</dt><dd class="n">AUC ≈ 0.5</dd><dd>Measured negative. It abstains instead of guessing.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<!-- VI. Questions -->
+<section id="questions" class="questions" data-theme="dark">
+  <canvas class="dither" id="qCanvas" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <h2>Asked before the first mandate</h2>
+    <div class="qa">
+      <details open><summary>Is Intentocracy another agent?</summary><p>No. It does not write your code. It decides which agent should, what that agent may touch, and whether the result counts. Think of it as the government your agents work for.</p></details>
+      <details><summary>Which agents does it govern?</summary><p>Today: Claude Code (Haiku, Sonnet, Opus), Codex, OpenCode and Antigravity, each model registered as its own agent. Any command-line agent can join through an adapter.</p></details>
+      <details><summary>Does my code leave my machine?</summary><p>The control plane, its memory and its records run locally. The agents themselves still talk to their own providers, exactly as they do when you run them by hand.</p></details>
+      <details><summary>Can it change its own rules?</summary><p>It can improve how it routes, always versioned, measured and reversible. It can never amend the constitution or grant itself permissions. Only you can.</p></details>
+    </div>
+  </div>
+</section>
+
+<!-- VII. Petition -->
+<section id="petition" class="petition" data-theme="light">
+  <div class="wrap">
+    <h2>Petition for access</h2>
+    <p class="lead">We are opening Intentocracy to a small group of developers who run several agents every day. Tell us what you run and what you want them to do. Every petition is read.</p>
+    <form id="petitionForm" novalidate>
+      <label>Your name<input name="name" autocomplete="name" required></label>
+      <label>Email<input name="email" type="email" autocomplete="email" required></label>
+      <fieldset>
+        <legend>Agents you run every day</legend>
+        <div class="choices">
+          <label><input type="checkbox" name="agents" value="Claude Code"><span>Claude Code</span></label>
+          <label><input type="checkbox" name="agents" value="Codex"><span>Codex</span></label>
+          <label><input type="checkbox" name="agents" value="OpenCode"><span>OpenCode</span></label>
+          <label><input type="checkbox" name="agents" value="Antigravity"><span>Antigravity</span></label>
+          <label><input type="checkbox" name="agents" value="Gemini CLI"><span>Gemini CLI</span></label>
+          <label><input type="checkbox" name="agents" value="Cursor"><span>Cursor</span></label>
+          <label><input type="checkbox" name="agents" value="Local models"><span>Local models</span></label>
+        </div>
+      </fieldset>
+      <label class="wide">What should they do for you?<textarea name="intent" rows="3"></textarea></label>
+      <div class="form-end">
+        <button class="btn btn-ink" type="submit">Send petition</button>
+        <p class="form-msg" role="status">Opens your mail app with the petition filled in.</p>
+      </div>
+    </form>
+  </div>
+</section>
+
+</main>
+
+<footer class="end" data-theme="dark">
+  <canvas class="dither" id="endCanvas" aria-hidden="true"></canvas>
+  <p class="end-mark">Intentocracy</p>
+  <p class="end-line">Human intent governs.</p>
+  <p class="end-meta"><a href="mailto:hello@intentocracy.com">hello@intentocracy.com</a><span>© 2026 Intentocracy</span></p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

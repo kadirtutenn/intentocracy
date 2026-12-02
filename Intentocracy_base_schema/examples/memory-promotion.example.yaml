@@ -1,0 +1,18 @@
+source_run_id: run_example_042
+candidate_lesson:
+  scope: project:example
+  text: >
+    When this service reports intermittent pool timeouts, profile connection checkout
+    duration before changing pool size; a prior incident was caused by long-held
+    transactions rather than insufficient pool capacity.
+  confidence: 0.91
+
+promotion_checks:
+  deduplicated: true
+  verified: true
+  reusable: true
+  semantic_value: high
+
+index:
+  fts: true
+  vector: true

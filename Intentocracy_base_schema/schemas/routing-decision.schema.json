@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Intentocracy Routing Decision",
+  "type": "object",
+  "required": [
+    "routing_id",
+    "task_id",
+    "selected_agent_id",
+    "candidates",
+    "rationale"
+  ],
+  "properties": {
+    "routing_id": {
+      "type": "string"
+    },
+    "task_id": {
+      "type": "string"
+    },
+    "selected_agent_id": {
+      "type": "string"
+    },
+    "shadow_agent_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "exploration": {
+      "type": "boolean"
+    },
+    "task_fingerprint": {
+      "type": "object"
+    },
+    "candidates": {
+      "type": "array"
+    },
+    "rationale": {
+      "type": "string"
+    },
+    "estimated_total_cost": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "estimated_acceptance_probability": {
+      "type": [
+        "number",
+        "null"
+      ]
+    }
+  }
+}

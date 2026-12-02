@@ -1,0 +1,30 @@
+{
+  "routing_id": "route_example_001",
+  "task_id": "task_example_001",
+  "selected_agent_id": "opencode:debugger",
+  "shadow_agent_id": "codex:default",
+  "exploration": true,
+  "task_fingerprint": {
+    "domain": "debugging",
+    "complexity": 2,
+    "risk": "low",
+    "needs_repository": true,
+    "needs_tools": true,
+    "project_stage": "production"
+  },
+  "candidates": [
+    {
+      "agent_id": "opencode:debugger",
+      "p_accept": 0.77,
+      "expected_cost": 0.12,
+      "verified_runs": 3
+    },
+    {
+      "agent_id": "codex:default",
+      "p_accept": 0.82,
+      "expected_cost": 0.28,
+      "verified_runs": 1
+    }
+  ],
+  "rationale": "Primary selected for lower expected cost and sufficient quality; under-measured challenger scheduled in shadow mode."
+}

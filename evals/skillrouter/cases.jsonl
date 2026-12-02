@@ -1,0 +1,30 @@
+{"id": "sr01", "task": "my pytest fixture keeps leaking state between tests, fix the flaky suite", "expect": "python-testing"}
+{"id": "sr02", "task": "add parametrized tests for the date parser", "expect": "python-testing"}
+{"id": "sr03", "task": "testler arada bir başarısız oluyor, pytest fixture'larını düzelt", "expect": "python-testing", "variant_of": "sr01"}
+{"id": "sr04", "task": "add a nullable column to the orders table and backfill it without locking", "expect": "sql-migrations"}
+{"id": "sr05", "task": "write an alembic migration that adds an index concurrently", "expect": "sql-migrations"}
+{"id": "sr06", "task": "veritabanı şemasına yeni bir kolon eklemek için migration yaz", "expect": "sql-migrations", "variant_of": "sr04"}
+{"id": "sr07", "task": "I have merge conflicts after rebasing onto main, help me resolve them", "expect": "git-conflicts"}
+{"id": "sr08", "task": "recover the commit I lost after a hard reset", "expect": "git-conflicts"}
+{"id": "sr09", "task": "design the endpoints and error format for a new invoices API", "expect": "api-design"}
+{"id": "sr10", "task": "add pagination and a consistent error response to the users endpoint", "expect": "api-design"}
+{"id": "sr11", "task": "yeni bir REST uç noktası tasarla ve hata biçimini belirle", "expect": "api-design", "variant_of": "sr09"}
+{"id": "sr12", "task": "the docker build re-installs dependencies every time, speed up layer caching", "expect": "docker-ci"}
+{"id": "sr13", "task": "write a GitHub Actions workflow that runs tests on every pull request", "expect": "docker-ci"}
+{"id": "sr14", "task": "check this login handler for sql injection and auth bypass problems", "expect": "security-review"}
+{"id": "sr15", "task": "audit the code for hardcoded secrets and unsafe deserialization", "expect": "security-review"}
+{"id": "sr16", "task": "the report generation is slow, profile it and find the hotspot", "expect": "performance-profiling"}
+{"id": "sr17", "task": "raporlama çok yavaş, profil çıkar ve darboğazı bul", "expect": "performance-profiling", "variant_of": "sr16"}
+{"id": "sr18", "task": "build a SwiftUI list view with navigation to a detail screen", "expect": "swift-ui"}
+{"id": "sr19", "task": "fix the binding so the toggle updates the SwiftUI state", "expect": "swift-ui"}
+{"id": "sr20", "task": "write a README that explains installation and usage", "expect": "docs-writing"}
+{"id": "sr21", "task": "kullanım kılavuzu ve değişiklik günlüğü yaz", "expect": "docs-writing"}
+{"id": "sr22", "task": "this regex has catastrophic backtracking, rewrite it", "expect": "regex-craft"}
+{"id": "sr23", "task": "write a regex that matches ISO dates with lookahead for the time part", "expect": "regex-craft"}
+{"id": "sr24", "task": "rename the variable foo to bar in utils.py", "expect": "none"}
+{"id": "sr25", "task": "what is two plus two", "expect": "none"}
+{"id": "sr26", "task": "add a missing import to main.py", "expect": "none"}
+{"id": "sr27", "task": "fix the typo in the comment on line 12", "expect": "none"}
+{"id": "sr28", "task": "dosyadaki değişken adını değiştir", "expect": "none", "variant_of": "sr24"}
+{"id": "sr29", "task": "print hello world in python", "expect": "none"}
+{"id": "sr30", "task": "summarize what the repository does", "expect": "none"}

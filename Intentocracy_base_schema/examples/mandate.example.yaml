@@ -1,0 +1,55 @@
+mandate_id: mandate_example_001
+intent_id: intent_example_001
+mission_id: mission_example_001
+task_id: task_example_001
+
+mission: >
+  Determine the root cause of an intermittent authentication refresh-token race.
+
+success:
+  - Evidence-backed root cause
+  - Affected functions identified
+  - No code modification
+
+constraints:
+  - Inspect only relevant authentication/session code
+  - Do not edit files
+  - Do not access production secrets
+
+authority:
+  may_read_repository: true
+  may_edit_repository: false
+  may_delegate: false
+
+permissions:
+  - filesystem_read
+
+skills:
+  - debugging
+  - concurrency-analysis
+
+tools:
+  - repository_read
+  - git_history_read
+
+budget:
+  max_output_tokens: 1200
+  max_tool_calls: 12
+  max_retries: 1
+
+verification:
+  level: medium
+  required_evidence:
+    - file_and_line_references
+
+termination_conditions:
+  - sufficient root cause evidence found
+  - budget exhausted
+
+return_contract:
+  fields:
+    - STATUS
+    - RESULT
+    - EVIDENCE
+    - RISKS
+    - CONFIDENCE

@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Intentocracy Evaluation",
+  "type": "object",
+  "required": [
+    "eval_id",
+    "run_id",
+    "evaluator_type",
+    "passed"
+  ],
+  "properties": {
+    "eval_id": {
+      "type": "string"
+    },
+    "run_id": {
+      "type": "string"
+    },
+    "evaluator_type": {
+      "type": "string"
+    },
+    "evaluator_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "passed": {
+      "type": "boolean"
+    },
+    "score": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "evidence": {
+      "type": "object"
+    },
+    "failure_type": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "created_at": {
+      "type": "string"
+    }
+  }
+}

@@ -1,0 +1,20 @@
+session:
+  project: /path/to/project
+  constitution_version: 1
+  project_stage: production
+  pending_missions: 2
+
+discovery:
+  ollaya: healthy
+  agents:
+    - opencode
+    - codex
+    - claude
+  skills_discovered: 47
+  tools_discovered: 13
+
+load_policy:
+  full_history: false
+  recent_decisions: 5
+  hot_project_state_only: true
+  retrieve_memory_lazily: true

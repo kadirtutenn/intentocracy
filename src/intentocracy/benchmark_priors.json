@@ -1,0 +1,13 @@
+{
+  "source": "https://artificialanalysis.ai/models",
+  "attempted_at": null,
+  "fetched_at": null,
+  "models": {
+    "opus": {"slug": "claude-opus-5-5"},
+    "sonnet": {"slug": "claude-sonnet-5-5"},
+    "haiku": {"slug": "claude-haiku-5-5"},
+    "fable": {"slug": "claude-fable-5-1"},
+    "default": {"slug": null},
+    "opencode/big-pickle": {"slug": null}
+  }
+}

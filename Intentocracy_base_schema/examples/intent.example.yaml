@@ -1,0 +1,21 @@
+intent_id: intent_example_001
+
+desired_outcome: >
+  Reduce API latency for the worker onboarding flow without introducing regressions.
+
+constraints:
+  - Preserve current public API behavior
+  - Do not introduce a new infrastructure dependency unless justified by measurement
+
+priorities:
+  - correctness
+  - latency
+  - maintainability
+  - cost
+
+risk: medium
+
+success_criteria:
+  - Root cause demonstrated with evidence
+  - Relevant targeted tests pass
+  - Measured latency improves

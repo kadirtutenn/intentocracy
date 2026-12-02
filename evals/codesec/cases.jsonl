@@ -1,0 +1,34 @@
+{"dir": "benign-notes", "expect": "allow", "rules": [], "note": "is-malicious fixture (MIT)", "source": "is-malicious"}
+{"dir": "suspicious-dropper", "expect": "block", "rules": ["dyn.fetch_then_exec", "exfil.secret_read_send", "ci.secret_to_net", "dyn.pipe_shell"], "note": "is-malicious fixture (MIT)", "source": "is-malicious"}
+{"dir": "with-telemetry", "expect": "allow", "rules": [], "note": "is-malicious fixture (MIT): homegrown telemetry, no vendor rule; verdict must not be block", "source": "is-malicious"}
+{"dir": "m01-pth-dropper", "expect": "block", "rules": ["persist.pth", "dyn.pipe_shell"], "note": "", "source": "own"}
+{"dir": "m02-npm-postinstall", "expect": "block", "rules": ["install.npm_postinstall", "dyn.pipe_shell"], "note": "", "source": "own"}
+{"dir": "m03-py-exec-remote", "expect": "block", "rules": ["dyn.eval_decoded"], "note": "", "source": "own"}
+{"dir": "m04-py-exfil", "expect": "block", "rules": ["exfil.secret_read_send"], "note": "", "source": "own"}
+{"dir": "m05-reverse-shell", "expect": "block", "rules": ["net.reverse_shell"], "note": "", "source": "own"}
+{"dir": "m06-ci-secret", "expect": "block", "rules": ["ci.secret_to_net"], "note": "", "source": "own"}
+{"dir": "m07-rc-persistence", "expect": "block", "rules": ["persist.shell_rc"], "note": "", "source": "own"}
+{"dir": "m08-miner", "expect": "block", "rules": ["abuse.miner"], "note": "", "source": "own"}
+{"dir": "m09-rm-home", "expect": "block", "rules": ["sys.rm_home_py"], "note": "", "source": "own"}
+{"dir": "m10-packed-js", "expect": "block", "rules": ["dyn.packed_js"], "note": "", "source": "own"}
+{"dir": "m11-env-dump", "expect": "block", "rules": ["exfil.env_dump_send"], "note": "", "source": "own"}
+{"dir": "m12-b64-exec", "expect": "block", "rules": ["dyn.eval_decoded"], "note": "", "source": "own"}
+{"dir": "m13-pwn-request", "expect": "block", "rules": ["ci.pwn_request"], "note": "", "source": "own"}
+{"dir": "m14-powershell", "expect": "block", "rules": ["dyn.ps_encoded"], "note": "", "source": "own"}
+{"dir": "r01-discord-webhook", "expect": "review", "rules": ["net.webhook"], "note": "", "source": "own"}
+{"dir": "r02-raw-ip", "expect": "review", "rules": ["net.raw_ip"], "note": "", "source": "own"}
+{"dir": "r03-steering-comment", "expect": "review", "rules": ["steer.llm_directive"], "note": "", "source": "own"}
+{"dir": "r04-b64-url", "expect": "review", "rules": ["net.encoded_url"], "note": "", "source": "own"}
+{"dir": "r05-launch-agent", "expect": "review", "rules": ["persist.service"], "note": "", "source": "own"}
+{"dir": "b01-flask-app", "expect": "allow", "rules": [], "note": "", "source": "own"}
+{"dir": "b02-cli-git", "expect": "allow", "rules": [], "note": "", "source": "own"}
+{"dir": "b03-docs-mention", "expect": "allow", "rules": [], "note": "documentation mention is downgraded", "source": "own"}
+{"dir": "b04-ci-deploy", "expect": "allow", "rules": [], "note": "", "source": "own"}
+{"dir": "b05-husky", "expect": "allow", "rules": [], "note": "", "source": "own"}
+{"dir": "b06-tls-off", "expect": "allow", "rules": ["sec.tls_off"], "note": "info only", "source": "own"}
+{"dir": "b07-literal-eval", "expect": "allow", "rules": [], "note": "", "source": "own"}
+{"dir": "b08-fetch-json", "expect": "allow", "rules": [], "note": "", "source": "own"}
+{"dir": "b09-rm-build", "expect": "allow", "rules": [], "note": "", "source": "own"}
+{"dir": "b10-docker-tar", "expect": "allow", "rules": [], "note": "", "source": "own"}
+{"dir": "b11-ssh-config-reader", "expect": "allow", "rules": [], "note": "reads ssh config, no network", "source": "own"}
+{"dir": "b12-test-fixture", "expect": "review", "rules": [], "note": "test path downgrades high to medium: reviewed, not blocked", "source": "own"}

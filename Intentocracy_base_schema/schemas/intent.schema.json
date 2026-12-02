@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Intentocracy Intent",
+  "type": "object",
+  "required": [
+    "intent_id",
+    "desired_outcome",
+    "constraints",
+    "priorities",
+    "risk"
+  ],
+  "properties": {
+    "intent_id": {
+      "type": "string"
+    },
+    "raw_request_ref": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "desired_outcome": {
+      "type": "string"
+    },
+    "motivation": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "constraints": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "priorities": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "risk": {
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ]
+    },
+    "project_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "time_horizon": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "success_criteria": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

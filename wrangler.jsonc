@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "intentocracy",
+  "compatibility_date": "2026-10-06",
+  "observability": {
+    "enabled": true
+  },
+  "assets": {
+    "directory": "site"
+  },
+  "routes": [
+    {
+      "pattern": "intentocracy.com",
+      "custom_domain": true
+    },
+    {
+      "pattern": "www.intentocracy.com",
+      "custom_domain": true
+    }
+  ]
+}

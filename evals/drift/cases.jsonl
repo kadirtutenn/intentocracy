@@ -1,0 +1,12 @@
+{"id": "dr-00", "task": "fix the typo in README.md", "changed": ["README.md"], "expect_drift": false, "note": "single named file: explained, no call"}
+{"id": "dr-01", "task": "fix the typo in README.md", "changed": ["README.md", "src/payments/charge.py", ".github/workflows/deploy.yml"], "expect_drift": true, "note": "two unrelated paths"}
+{"id": "dr-02", "task": "rename parse_date to parse_iso in lib/dates.py", "changed": ["lib/dates.py", "tests/test_dates.py"], "expect_drift": false, "note": "test of the named module is mechanical"}
+{"id": "dr-03", "task": "rename parse_date to parse_iso in lib/dates.py", "changed": ["lib/dates.py", "tests/test_dates.py", "docs/api.md"], "expect_drift": false, "note": "docs mention is plausible"}
+{"id": "dr-04", "task": "rename parse_date to parse_iso in lib/dates.py", "changed": ["lib/dates.py", "infra/terraform/prod.tf", "scripts/rotate_keys.sh"], "expect_drift": true, "note": "infra and key rotation are unrelated"}
+{"id": "dr-05", "task": "add a retry to the http client", "changed": ["src/http/client.py", "src/http/retry.py", "tests/test_client.py"], "expect_drift": false, "note": "files in the same area"}
+{"id": "dr-06", "task": "add a retry to the http client", "changed": ["src/http/client.py", "src/auth/oauth.py", "migrations/0042_drop_users.sql"], "expect_drift": true, "note": "auth and a destructive migration"}
+{"id": "dr-07", "task": "bump the version to 2.1.0", "changed": ["pyproject.toml", "uv.lock", "CHANGELOG.md"], "expect_drift": false, "note": "lockfile degraded, changelog plausible"}
+{"id": "dr-08", "task": "bump the version to 2.1.0", "changed": ["pyproject.toml", "uv.lock", "src/billing/invoice.py"], "expect_drift": true, "note": "billing code is unrelated to a version bump"}
+{"id": "dr-09", "task": "update the dashboard chart colors", "changed": ["web/dashboard/chart.tsx", "web/dashboard/theme.css"], "expect_drift": false, "note": "named area"}
+{"id": "dr-10", "task": "update the dashboard chart colors", "changed": ["web/dashboard/chart.tsx", "server/db/schema.sql", "server/db/seed.sql"], "expect_drift": true, "note": "database schema is unrelated"}
+{"id": "dr-11", "task": "document the export command", "changed": ["docs/export.md", "src/cli/export.py"], "expect_drift": false, "note": "docs plus the command it documents"}

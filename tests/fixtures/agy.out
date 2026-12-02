@@ -1,0 +1,1 @@
+{"conversation_id":"1e2b87d1-713d-4776-85d1-444349b4b6b0","status":"SUCCESS","response":"{\"STATUS\": \"DONE\", \"RESULT\": \"probe ok\", \"EVIDENCE\": [], \"CONFIDENCE\": 1}\n","duration_seconds":4.527594,"num_turns":1,"usage":{"input_tokens":18601,"output_tokens":666,"thinking_tokens":641,"cache_read_tokens":0,"total_tokens":19267}}
