@@ -8,7 +8,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import db, sandbox
+from . import db, keys, sandbox
 from .security import redact
 
 FAILURE_TYPES = ["MODEL", "CONTEXT", "PROMPT", "SKILL", "TOOL", "ENVIRONMENT", "ROUTING", "DECOMPOSITION",
@@ -117,7 +117,8 @@ def _run_check(cmd: str, real: str, workdir: Path, tmp: str, timeout_s: int, run
         argv = sandbox.check_argv(argv, workdir, tmp)
         p = run(argv, cwd=str(workdir), capture_output=True, text=True, timeout=timeout_s, stdin=subprocess.DEVNULL,
                 env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "TMPDIR": tmp + "/", "TMP": tmp, "TEMP": tmp})
-        code, tail, raw = p.returncode, redact((p.stdout + p.stderr)[-800:]), redact((p.stdout + p.stderr)[-RAW_CHARS:])
+        out = keys.scrub(p.stdout + p.stderr)
+        code, tail, raw = p.returncode, redact(out[-800:]), redact(out[-RAW_CHARS:])
     except subprocess.TimeoutExpired:
         code, tail, raw = None, f"timed out after {timeout_s}s", ""
     return {"cmd": cmd, "exit_code": code, "seconds": round(time.monotonic() - s, 2), "tail": tail,

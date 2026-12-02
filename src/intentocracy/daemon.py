@@ -3,6 +3,7 @@
 The daemon owns mutation. The CLI and the Mac app are clients."""
 import collections
 import json
+import os
 import subprocess
 import threading
 import time
@@ -212,6 +213,10 @@ class ControlPlane:
     def __init__(self, settings: Settings, ollaya: OllayaClient | None = None, run=None, embedder=None):
         if settings.host not in LOOPBACK:
             raise ValueError(f"refusing to bind {settings.host}: the control plane is loopback-only")
+        # Intents, agent output, memory and backups are private to this user, not to every account on the Mac.
+        os.umask(0o077)
+        settings.home.mkdir(parents=True, exist_ok=True)
+        os.chmod(settings.home, 0o700)
         self.settings = settings
         self.token = ensure_token(settings)
         self.ollaya = ollaya or OllayaClient(settings.ollaya_url, settings.ollaya_model)
@@ -1400,6 +1405,8 @@ def serve(settings: Settings, plane: ControlPlane | None = None, block: bool = T
 
 class Client:
     def __init__(self, settings: Settings):
+        if settings.host not in LOOPBACK:
+            raise ValueError(f"refusing to send the control token to {settings.host}: it is loopback-only")
         self.base = f"http://{settings.host}:{settings.port}"
         self.token = read_token(settings) or ""
 

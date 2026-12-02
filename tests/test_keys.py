@@ -52,3 +52,21 @@ def test_keys_api_never_returns_the_key(tmp_path, monkeypatch, conn):
     finally:
         pl.stopping.set()
         httpd.shutdown()
+
+
+def test_hardening_private_home_loopback_client_and_verify_scrub(tmp_path, monkeypatch, conn):
+    import dataclasses
+    import subprocess
+    from intentocracy import verify
+    from intentocracy.config import load_settings
+    from intentocracy.daemon import Client, ControlPlane
+    monkeypatch.setenv("OLLAYA_BASE_URL", "http://127.0.0.1:9")
+    s = load_settings()
+    s.home.chmod(0o755)
+    ControlPlane(s)
+    assert stat.S_IMODE(s.home.stat().st_mode) == 0o700   # other accounts on the Mac cannot read Core's data
+    with pytest.raises(ValueError):
+        Client(dataclasses.replace(s, host="10.0.0.5"))   # the token never leaves loopback
+    keys.put("openai", "sk-proj-verifyleak-0123456789", s.home)
+    r = verify._run_check("leak", "echo sk-proj-verifyleak-0123456789", tmp_path, str(tmp_path), 10, subprocess.run, True)
+    assert "verifyleak" not in r["tail"] + r["raw"]
