@@ -90,7 +90,8 @@ Then `intentocracy why`, `accept` or `reject`. Other commands worth knowing:
 ## The Mac app: hilren
 
 hilren puts Core behind the notch and a workspace window: start tasks, answer approvals, compare agents, tune routing.
-It is in private beta; builds are shared directly.
+It carries Core inside: install the app and it sets Core up by itself, no terminal needed. It is in private beta;
+builds are shared directly.
 
 <table>
   <tr>
