@@ -54,3 +54,14 @@ Seven real tasks on this repository's `mac/` client (verify-command field, dead-
 - Paired keys now 37; evidence selection 47.5k vs best static 34.3k tokens/accepted (agy counter caveat applies). No router change.
 - Open: sonnet TOOL failures need an error-text look; plan-role rows already in the ledger count against merit and need Sovereign OK to re-attribute.
 
+
+## Oracle gap: how much can agent routing win at all? (2026-12-03, `evals/oracle_gap.py`)
+Complete block (every agent ran every key, nothing imputed): 7 executors (agy default/high/medium/low, haiku, codex luna, big-pickle) x 32 keys (`mut-*` + `hard-*`), first run per cell, ENVIRONMENT excluded, agy tokens include cache reads.
+| policy | accepted | wall s / accepted | tokens / accepted |
+|---|---|---|---|
+| random (expectation) | 31.7/32 | 36.7 | 123.0k |
+| best static, wall (codex luna) | 32/32 | 13.0 | 91.7k |
+| best static, tokens (agy flash-low) | 32/32 | 26.1 | 82.5k |
+| oracle per key | 32/32 | 12.7 | 71.1k (token oracle) |
+- **Headroom is near zero on this suite:** oracle accepts nothing the best static agent misses (gap 0); cost headroom is 2% in wall time and 16% in tokens. Even a perfect agent router could not move the result here, so the router's earlier loss to the best static agent says nothing about routing in general: the suite has no routing signal.
+- Consequence: the agent-choice claim needs a suite where agents disagree on acceptance (target 40-70% per agent). The same oracle-gap measure applies to every other decision layer (effort, skills, context slice, tool-output admission): each gets its own oracle over its own action set before any router for it is claimed to help.
