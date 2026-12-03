@@ -11,9 +11,7 @@ A local-first control plane for the coding agents on your Mac.
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB.svg)
 ![Status: beta](https://img.shields.io/badge/status-beta%200.1-orange.svg)
 
-[Website](https://intentocracy.com) · [Install](#install) · [How it works](#how-it-works) · [Mac app](#the-mac-app-hilren)
-
-<img src="docs/images/hilren-home.jpg" alt="hilren, the Intentocracy Mac app, showing tasks that need attention" width="860">
+[Website](https://intentocracy.com) · [Install](#install) · [How it works](#how-it-works) · [Routing](#routing)
 
 </div>
 
@@ -87,35 +85,33 @@ Then `intentocracy why`, `accept` or `reject`. Other commands worth knowing:
 
 `intentocracy --help` lists the rest.
 
-## The Mac app: hilren
+## Routing
 
-hilren puts Core behind the notch and a workspace window: start tasks, answer approvals, compare agents, tune routing.
-It carries Core inside: install the app and it sets Core up by itself, no terminal needed. It is in private beta;
-builds are shared directly.
+Routing is arithmetic over evidence, not a prompt. For each intent, per task type (bucket) and risk:
 
-<table>
-  <tr>
-    <td><img src="docs/images/hilren-task.jpg" alt="A task with its outcome and timeline"></td>
-    <td><img src="docs/images/hilren-agents.jpg" alt="Agent families and per-model scores"></td>
-  </tr>
-  <tr>
-    <td align="center">Every task: outcome, files, and a timeline of decisions</td>
-    <td align="center">Which agents are reachable and which models win each task type</td>
-  </tr>
-  <tr>
-    <td colspan="2"><img src="docs/images/hilren-router.jpg" alt="Routing policy with spend and per-category pins"></td>
-  </tr>
-  <tr>
-    <td colspan="2" align="center">Routing policy: cost weight, exploration, and pins per category</td>
-  </tr>
-</table>
+1. **Eligibility.** The mandate, the risk level and write access filter candidates first. An agent whose known
+   context window is smaller than the bucket's typical peak (median largest call of past runs) is excluded. Pins and
+   category policy apply here, before any scoring.
+2. **Merit.** Each agent has a Beta posterior for "this run gets accepted". The prior is an external benchmark score
+   (Artificial Analysis, strength 6) when one exists for that model and bucket, else a neutral Beta(3, 3): no family
+   gets a head start. Verified outcomes update it, weighted by how close they are to this intent (same bucket and
+   risk 1.0, semantically similar task 0.8, same bucket 0.6, any other 0.02) and fading with a 90-day half-life.
+3. **Choice.** Among candidates within 0.20 of the best mean, Core draws one Thompson sample per agent, scaled by
+   measured output speed (at most 15%), and takes the highest. High-risk work never samples: it takes the best mean,
+   then the lowest known cost.
+4. **Cost.** Cost dimensions (wall time, fresh input, cache reads, output tokens, known USD) are min-max normalized
+   within the candidate set, only over dimensions every candidate has, then weighted. Expected cost per accepted
+   outcome is that score divided by the acceptance probability. Unknown stays unknown, never zero.
+5. **Exploration.** Bounded and only on low-risk work: an agent with fewer than 3 verified runs in a bucket may be
+   tried while exploration stays under 35% of the last 20 low-risk decisions. The frontier tier is an escalation path,
+   never an exploration target.
 
-<sub>Screenshots use illustrative data.</sub>
+Every decision is stored with its candidates, samples, exclusions and policy version (`router/7`).
+`intentocracy why <run>` prints it; `intentocracy leaderboard` shows the posteriors per bucket.
 
 ## API keys
 
-Agents use their own CLI sign-in by default. To bill a provider API key instead, set one in hilren (Settings → API keys)
-or over the local API:
+Agents use their own CLI sign-in by default. To bill a provider API key instead, set one over the local API:
 
 ```sh
 curl -s -X POST http://127.0.0.1:7341/keys/anthropic -H "Content-Type: application/json" \
