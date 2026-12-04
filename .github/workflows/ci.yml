@@ -1,0 +1,42 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    # host checks run under macOS sandbox-exec; the tests exercise it
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # tests read the repository's own history
+      - uses: astral-sh/setup-uv@v6
+      - run: git config --global user.name ci && git config --global user.email ci@localhost
+      - run: uv run pytest
+
+  rust:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+      - run: git config --global user.name ci && git config --global user.email ci@localhost
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
