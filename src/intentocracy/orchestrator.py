@@ -67,7 +67,8 @@ def _run_once(conn, settings: Settings, text: str, project_path, *, allow_write:
                depth: int = 0, attempt: int = 1, retry_history: list | None = None, follow_up_of: str | None = None,
                artifact_refs: list | None = None, origin: str | None = None, project_how: str | None = None, title: str | None = None,
                summary: str | None = None, lanes=None, planned: dict | None = None,
-               material_ref: str | None = None, intent_id: str | None = None, mission_id: str | None = None) -> Outcome:
+               material_ref: str | None = None, intent_id: str | None = None, mission_id: str | None = None,
+               agent: str | None = None) -> Outcome:
     t_start = time.monotonic()
     project = intents.resolve_project(conn, project_path) if project_path else intents.no_project(settings.home)
     intent_id = intent_id or db.new_id("int")
@@ -177,9 +178,12 @@ def _run_once(conn, settings: Settings, text: str, project_path, *, allow_write:
         return _block(conn, out, str(e), "category_policy")
     if not candidates:
         return _block(conn, out, f"no eligible agent ({excluded or 'none discovered; run `intentocracy discover`'})")
+    if agent:   # the Sovereign named the worker: it still has to be eligible, and it works alone
+        if not (candidates := [c for c in candidates if c["agent_id"] == agent]):
+            return _block(conn, out, f"{agent} is not eligible for this task: {excluded.get(agent, 'not discovered or not healthy')}")
 
     # --- progressive swarm: frontier work only, and only once single-agent routing has proven itself ---
-    if frontier or fp.complexity >= 3:
+    if not agent and (frontier or fp.complexity >= 3):
         is_frontier, why = swarm.frontier(conn, ollaya, text, fpd, frontier, intent_id=intent_id)
         not_ready = swarm.readiness(conn) if is_frontier else None
         if is_frontier and (not_ready or write):

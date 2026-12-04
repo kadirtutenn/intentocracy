@@ -346,7 +346,7 @@ class ControlPlane:
                 re_target=body.get("re_target"), re_basis=body.get("re_basis"), re_purpose=body.get("re_purpose"),
                 frontier=bool(body.get("frontier")), decompose=bool(body.get("decompose")),
                 follow_up_of=body.get("follow_up_of"), parent_mission_id=body.get("parent_mission_id"), artifact_refs=body.get("artifact_refs"), origin=body.get("origin"), project_how=body.get("project_how"),
-                title=body.get("title"), summary=body.get("summary"),
+                title=body.get("title"), summary=body.get("summary"), agent=body.get("agent"),
                 ollaya=self.ollaya, embedder=self.embedder, lanes=lane,
                 run=self._run_override or self.runner.bound(job_id),
                 observe=lambda mid, j=job_id: self.job_missions.__setitem__(j, mid))
