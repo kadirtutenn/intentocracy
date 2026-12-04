@@ -9,7 +9,7 @@ from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from . import autocompact, lanes as lanesmod, agentrouter, drift, breakers, ctxtel, outadmit, plane, champions, gates, reviewer, manager, security, swarm, classify, context, skills as skillmod, workflows, db, intent as intents, ingress, mandate as mandates, memory, registry, router, routerpolicy, states, verify, workspace
+from . import acceptrouter, autocompact, lanes as lanesmod, agentrouter, drift, breakers, ctxtel, outadmit, plane, champions, gates, reviewer, manager, security, swarm, classify, context, skills as skillmod, workflows, db, intent as intents, ingress, mandate as mandates, memory, registry, router, routerpolicy, states, verify, workspace
 from .adapters import execute
 from .config import Settings
 from .ollaya import OllayaClient
@@ -397,7 +397,16 @@ def _run_once(conn, settings: Settings, text: str, project_path, *, allow_write:
         verify.record_evaluation(conn, run_id, "grounding", ok, evidence={"unresolved": bad, "gate": "answer_evidence"})
         if ok:
             accepted, source = True, "answer_evidence"
-    if accepted is None and not failure and (fp.risk == "medium" or answer_gate):  # bounded escalation before any Sovereign gate
+    # who may accept what the evidence left open (or only self-reported): shadow records, enforce routes. Never consulted
+    # for deterministic or grounded acceptance, and an auto-accept here records no merit vote (no self-reward loop).
+    ar = acceptrouter.decide(conn, agent_id=agent["agent_id"], fp=fpd, run_id=run_id, intent_id=intent_id) \
+        if not failure and fp.risk in gates.ROUTABLE_ACCEPTANCE_RISKS and (accepted is None or source == "self_report") else None
+    route_to = ar["action"] if ar and ar["mode"] == "enforce" else None
+    if route_to == "auto":
+        accepted, source = True, "acceptance_router"
+    elif route_to:
+        accepted, source = None, None
+    if accepted is None and not failure and route_to != "human" and (fp.risk == "medium" or answer_gate or route_to == "reviewer"):
         accepted, source, failure, esc_unmet = _escalate(
             conn, settings, executor=agent, agents=agents, project=project, intent=intent, text=text, fpd=fpd,
             mission_id=mission_id, task_id=task_id, run_id=run_id, worker_return=worker_return, workdir=workdir,
@@ -484,7 +493,7 @@ def _run_once(conn, settings: Settings, text: str, project_path, *, allow_write:
         out.state = "FAILED"
     else:
         out.state = "VERIFYING"
-        out.message = "awaiting the Sovereign's verdict: " + (
+        out.message = ("random acceptance audit: " if route_to and ar["audit"] else "") + "awaiting the Sovereign's verdict: " + (
             "deterministic checks passed but the worker reported PARTIAL, and " if verification == "passed"
             else "no deterministic check exists and ") + (
             "independent verification could not resolve it" if fp.risk == "medium"

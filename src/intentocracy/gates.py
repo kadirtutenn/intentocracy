@@ -16,6 +16,12 @@ GATES = {
 }
 
 
+# Bounds of the Acceptance Authority Router (acceptrouter.py). Rules, not learned: the router optimizes inside them and
+# can never move them, because whatever learns from acceptance must not also choose how it is audited.
+AUDIT_FLOOR = 0.05                          # share of would-be auto-accepts that always goes to an independent audit
+ROUTABLE_ACCEPTANCE_RISKS = {"low", "medium"}   # high/critical: the Sovereign decides, the router is not consulted
+
+
 def needs_risk_approval(risk: str) -> bool:
     """Risk classification alone is not authority. Only critical (destructive / irreversible / financial) work needs the
     Sovereign's approval; high-risk work runs reversibly in a worktree, demands independent verification, and meets its
