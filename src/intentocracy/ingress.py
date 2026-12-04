@@ -133,8 +133,9 @@ def _first(conn, key: str):
                            WHERE i.idempotency_key=? ORDER BY m.created_at LIMIT 1""", (key,)).fetchone()
 
 
-def context(conn, follow_up_of: str | None, refs: list[dict]) -> list[dict]:
-    """Mandate inputs describing the prior mission and the attached files (bounded; text is inlined, binaries by reference)."""
+def context(conn, follow_up_of: str | None, refs: list[dict], request: bool = True) -> list[dict]:
+    """Mandate inputs describing the prior mission and the attached files (bounded; text is inlined, binaries by reference).
+    `request=False`: the mission already IS the earlier request (an inherited goal), so it is not repeated."""
     inputs = []
     if follow_up_of:
         m = conn.execute("""SELECT m.state, i.raw_request, r.run_id, r.worker_return, r.acceptance_source,
@@ -146,7 +147,7 @@ def context(conn, follow_up_of: str | None, refs: list[dict]) -> list[dict]:
             result = (db.loads(m[3]) or {}).get("RESULT") if m[3] else None
             inputs.append({"type": "followup", "text": security.redact(
                 f"This continues mission {follow_up_of} (state {m[0]}"
-                + (f", acceptance {m[5]}" if m[5] else "") + f"). Earlier request: {m[1][:500]}"
+                + (f", acceptance {m[5]}" if m[5] else "") + ")." + (f" Earlier request: {m[1][:500]}" if request else "")
                 + (f" Earlier result: {str(result)[:800]}" if result else ""))})
     for r in refs:
         text = None
