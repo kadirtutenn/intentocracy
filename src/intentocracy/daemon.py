@@ -13,7 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import __version__, archmap, autocompact, uiapi, lanes as lanesmod, titles, verify, backfill, breakers, champions, improve, night, security, session, classify, db, memory, orchestrator, registry, router, skills, states, workspace, taskgraph, ingress, feed, priors, dbview, agentalerts, agentusage, keys
+from . import __version__, archmap, autocompact, uiapi, lanes as lanesmod, titles, verify, backfill, breakers, champions, improve, night, security, session, classify, db, memory, orchestrator, registry, router, skills, states, workspace, taskgraph, ingress, feed, priors, dbview, agentalerts, agentusage, keys, sysrouter
 from .config import Settings
 from .ollaya import OllayaClient
 
@@ -919,37 +919,27 @@ class ControlPlane:
         taskgraph.mark(conn, mid, key, state, blocker=blocker, executed_by=executed_by)
         return {"key": key, "plan_key": key, "state": state, "blocker": blocker, "executed_by": executed_by}
 
-    def graph_step(self, conn, body: dict) -> dict:
-        mid = body.get("mission_id") or taskgraph.root(conn)
-        project = body.get("project") or "."
-        from pathlib import Path
-        proj_path = str(Path(project).expanduser().resolve())
-
+    def _intent_runner(self, conn, proj_path: str):
+        """`runner(body) -> Outcome dict` for graph-style work: queued behind the foreground worker when it runs."""
         def runner(intent_body_data):
-            if self._run_override is not None:
-                return orchestrator.run_intent(
-                    conn, self.settings, intent_body_data["text"], intent_body_data.get("project") or proj_path,
-                    allow_write=bool(intent_body_data.get("allow_write", True)),
-                    read_only=bool(intent_body_data.get("read_only", False)),
-                    approve=bool(intent_body_data.get("approve", False)),
-                    verify_cmds=intent_body_data.get("verify") or [],
-                    ollaya=self.ollaya, embedder=self.embedder,
-                    run=self._run_override
-                ).to_dict()
-            elif any(t.name == "foreground-worker" and t.is_alive() for t in threading.enumerate()):
+            kw = dict(allow_write=bool(intent_body_data.get("allow_write", True)),
+                      read_only=bool(intent_body_data.get("read_only", False)),
+                      approve=bool(intent_body_data.get("approve", False)),
+                      verify_cmds=intent_body_data.get("verify") or [], agent=intent_body_data.get("agent"),
+                      ollaya=self.ollaya, embedder=self.embedder)
+            if self._run_override is None and any(t.name == "foreground-worker" and t.is_alive() for t in threading.enumerate()):
                 jid = self.submit({**intent_body_data, "project": proj_path, "wait": True})
                 self.done[jid].wait(timeout=3 * self.settings.run_timeout_s + 1200)
                 return self.results.get(jid) or {}
-            else:
-                return orchestrator.run_intent(
-                    conn, self.settings, intent_body_data["text"], intent_body_data.get("project") or proj_path,
-                    allow_write=bool(intent_body_data.get("allow_write", True)),
-                    read_only=bool(intent_body_data.get("read_only", False)),
-                    approve=bool(intent_body_data.get("approve", False)),
-                    verify_cmds=intent_body_data.get("verify") or [],
-                    ollaya=self.ollaya, embedder=self.embedder,
-                    run=self.runner.bound("step")
-                ).to_dict()
+            return orchestrator.run_intent(conn, self.settings, intent_body_data["text"],
+                                           intent_body_data.get("project") or proj_path,
+                                           run=self._run_override or self.runner.bound("step"), **kw).to_dict()
+        return runner
+
+    def graph_step(self, conn, body: dict) -> dict:
+        mid = body.get("mission_id") or taskgraph.root(conn)
+        proj_path = str(Path(body.get("project") or ".").expanduser().resolve())
+        runner = self._intent_runner(conn, proj_path)
 
         res = taskgraph.step(conn, mid, proj_path, runner, ollaya=self.ollaya)
         if res is None:
@@ -1094,6 +1084,7 @@ class Handler(BaseHTTPRequestHandler):
                         obj = feed.read(conn, num("after", 0, None), num("limit", 100), q.get("mission"), q.get("kind"))
                     case ["notifications"]: obj = feed.notifications(conn, num("after", 0, None), num("limit", 50))
                     case ["agent-alerts"]: obj = {"alerts": agentalerts.due(conn)}
+                    case ["system"]: obj = {"open": sysrouter.open_problems(conn)}
                     case ["missions", mid, "thread"]: obj = feed.thread(conn, mid)
                     case ["missions", mid, "graph"]: obj = feed.graph(conn, mid)
                     case ["missions", mid, "next"]: obj = feed.next_steps(conn, mid)
@@ -1352,6 +1343,11 @@ class Handler(BaseHTTPRequestHandler):
                         obj = pl.graph_next(conn, int(body.get("n") or body.get("limit") or 5))
                     case ["graph", "step"]:
                         obj = pl.graph_step(conn, body)
+                    case ["system", "scan"]: obj = sysrouter.scan(conn, stuck_s=3 * pl.settings.run_timeout_s)
+                    case ["system", "fix"]:
+                        proj = str(Path(body.get("project") or ".").expanduser().resolve())
+                        obj = sysrouter.fix(conn, body["key"], agent=body.get("agent"), use_agent=bool(body.get("use_agent")),
+                                            project=proj, runner=pl._intent_runner(conn, proj))
                     case ["graph"]:
                         act = body.get("action")
                         if act == "add":
@@ -1386,6 +1382,7 @@ def serve(settings: Settings, plane: ControlPlane | None = None, block: bool = T
         threading.Thread(target=plane.discovery_loop, daemon=True, name="discovery").start()
         threading.Thread(target=priors.loop, args=(plane,), daemon=True, name="priors-refresh").start()
         threading.Thread(target=titles.loop, args=(plane,), daemon=True, name="titler").start()
+        threading.Thread(target=sysrouter.loop, args=(plane,), daemon=True, name="system-router").start()
     conn0 = plane.conn()
     if db.get_config(conn0, "night.enabled", True):
         threading.Thread(target=plane.night.loop, daemon=True, name="night-ministry").start()

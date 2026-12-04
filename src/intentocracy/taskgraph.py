@@ -10,15 +10,15 @@ MAX_ATTEMPTS = 2
 OPEN = ("NEW",)
 
 
-def root(conn, project_id: str | None = None) -> str:
-    """The graph's mission (created once; kept in READY so the lifecycle never archives it)."""
+def root(conn, project_id: str | None = None, text: str = ROOT_TEXT) -> str:
+    """The graph's mission (created once; kept in READY so the lifecycle never archives it). `text` names the graph."""
     row = conn.execute("""SELECT m.mission_id FROM missions m JOIN intents i ON i.intent_id=m.intent_id
-                          WHERE i.raw_request=? ORDER BY m.created_at LIMIT 1""", (ROOT_TEXT,)).fetchone()
+                          WHERE i.raw_request=? ORDER BY m.created_at LIMIT 1""", (text,)).fetchone()
     if row:
         return row[0]
     t, iid, mid = db.now(), db.new_id("int"), db.new_id("mis")
     conn.execute("""INSERT INTO intents(intent_id, raw_request, desired_outcome, risk, project_id, created_at)
-                    VALUES (?,?,?,?,?,?)""", (iid, ROOT_TEXT, ROOT_TEXT, "medium", project_id, t))
+                    VALUES (?,?,?,?,?,?)""", (iid, text, text, "medium", project_id, t))
     conn.execute("""INSERT INTO missions(mission_id, intent_id, project_id, state, created_at, updated_at)
                     VALUES (?,?,?,?,?,?)""", (mid, iid, project_id, "NEW", t, t))
     for s in ("CLASSIFIED", "PLANNED", "BUDGETED", "READY"):

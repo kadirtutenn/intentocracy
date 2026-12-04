@@ -387,6 +387,42 @@ def cmd_improvements(args, s):
               f"baseline={r['baseline']} observed={r['observed']} :: {r['rationale'][:80]}")
 
 
+def cmd_system(args, s):
+    from pathlib import Path
+    from . import sysrouter
+    c, proj = _plane(args, s), str(Path(args.project).expanduser().resolve())
+    if args.action == "fix":
+        if not args.key:
+            raise SystemExit("system fix needs a problem key (see `intentocracy system`)")
+        body = {"key": args.key, "agent": args.agent, "use_agent": args.router, "project": proj}
+        if c:
+            out = c.post("/system/fix", body, timeout=3 * s.run_timeout_s + 1200)
+        else:
+            conn = _conn(s)
+            run = lambda b: orchestrator.run_intent(conn, s, b["text"], b["project"], allow_write=True, verify_cmds=[],  # noqa: E731
+                                                    agent=b.get("agent"), ollaya=OllayaClient(s.ollaya_url, s.ollaya_model),
+                                                    embedder=memory.embedder_from(s)).to_dict()
+            out = sysrouter.fix(conn, args.key, agent=args.agent, use_agent=args.router, project=proj, runner=run)
+        _print(out, args.json)
+        return
+    if args.action == "scan":
+        out = c.post("/system/scan") if c else sysrouter.scan(_conn(s), stuck_s=3 * s.run_timeout_s)
+        rows = out["open"]
+    else:
+        rows = (c.get("/system") if c else {"open": sysrouter.open_problems(_conn(s))})["open"]
+        out = {"open": rows}
+    if args.json:
+        _print(out, True)
+        return
+    if args.action == "scan":
+        print(f"opened {len(out['opened'])}, resolved {len(out['resolved'])}")
+    for r in rows:
+        how = "own fix or --agent" if r["own_fix"] else "--agent only"
+        print(f"{r['state']:<8} {r['key']}  [{how}]\n         {r['description'][:200]}" + (f"\n         blocker: {r['blocker']}" if r["blocker"] else ""))
+    if not rows:
+        print("no open system problems")
+
+
 def cmd_graph(args, s):
     from pathlib import Path
     from . import taskgraph
@@ -655,6 +691,13 @@ def main(argv=None) -> int:
     gr.add_argument("--scope", default="M")
     gr.add_argument("--executor-class", default="any")
     gr.add_argument("--json", action="store_true")
+    sy = mutating("system", help="system router: open problems / scan / fix KEY [--agent ID | --router]")
+    sy.add_argument("action", nargs="?", default="list", choices=["list", "scan", "fix"])
+    sy.add_argument("key", nargs="?")
+    sy.add_argument("--agent", help="hand the problem to this agent instead of the system's own remedy")
+    sy.add_argument("--router", action="store_true", help="hand the problem to the agent the router picks")
+    sy.add_argument("--project", default=".")
+    sy.add_argument("--json", action="store_true")
     ro = mutating("router", help="routing policy: `router policy show|set`")
     ro.add_argument("kind", choices=["policy"])
     ro.add_argument("action", choices=["show", "set"])
@@ -683,7 +726,7 @@ def main(argv=None) -> int:
                 "calibration": cmd_calibration, "patterns": cmd_patterns, "champions": cmd_champions, "priors": cmd_priors, "titles": cmd_titles, "router": cmd_router, "plane": cmd_plane, "replay": cmd_replay,
                 "workflows": cmd_workflows, "permit": cmd_permit, "revoke": cmd_revoke, "audit": cmd_audit,
                 "agent": cmd_agent, "night": cmd_night, "improvements": cmd_improvements,
-                "session": cmd_session, "graph": cmd_graph, "laya": cmd_laya, "ledger": cmd_ledger, "ctxecon": cmd_ctxecon}
+                "session": cmd_session, "graph": cmd_graph, "system": cmd_system, "laya": cmd_laya, "ledger": cmd_ledger, "ctxecon": cmd_ctxecon}
     try:
         if args.cmd == "init":
             print(f"state: {s.db_path} (schema v{_conn(s).execute('PRAGMA user_version').fetchone()[0]})")
