@@ -1,0 +1,16 @@
+name: Feature request
+description: A capability Intentocracy Core should have
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What you are trying to do and why the current behaviour falls short.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: The change you have in mind, and how it could be measured (routing, acceptance, cost).

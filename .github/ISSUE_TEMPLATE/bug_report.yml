@@ -1,0 +1,22 @@
+name: Bug report
+description: Something Intentocracy Core does wrong
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The command or request, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: "`intentocracy explain <mission|run>` output, logs or the failing test. Remove tokens and keys."
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "`intentocracy --version` and macOS version"
