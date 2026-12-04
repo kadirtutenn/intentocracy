@@ -1,4 +1,4 @@
-from intentocracy import agentrouter as ar, evalkit, plane, router
+from intentocracy import agentrouter as ar, db, evalkit, plane, router
 from tests.helpers import ScriptedOllaya, agent, choice_ans, verified_run
 
 SUB = ar.SUBSYSTEM
@@ -23,7 +23,12 @@ def test_tied_set_is_deterministic_and_bounded():
     assert len(ar.tied_set([pick] + [cand(f"x:{i}@m") for i in range(9)], pick)) == ar.MAX_TIED
 
 
+def tied_scope(conn):
+    db.set_config(conn, "agent_router.scope", "tied", reason="t")
+
+
 def test_decisive_routing_asks_nothing(conn):
+    tied_scope(conn)
     c = answer("a1")
     plane.set_mode(conn, SUB, "enforce", "t")
     pick = cand("x:build@m")
@@ -41,6 +46,7 @@ def test_shadow_never_overrides_and_records_the_finding(conn):
 
 
 def test_enforce_overrides_only_inside_the_tied_set_and_only_with_margin(conn):
+    tied_scope(conn)
     plane.set_mode(conn, SUB, "enforce", "t")
     pick = cand("x:build@m")
     q = [pick, cand("x:plan@m"), cand("x:default@m", p=0.95)]       # default is NOT tied, so it can never be chosen
@@ -74,7 +80,7 @@ def test_route_uses_the_tiebreak_inside_ties_only(conn):
     base = router.route(conn, tid, fp, cands)
     want = next(a for a in AGENTS if a != base["selected_agent_id"])
     forced = router.route(conn, tid, fp, cands, tiebreak=lambda q, pick, ag: want)
-    assert forced["selected_agent_id"] == want and "semantic tie-break" in forced["rationale"]
+    assert forced["selected_agent_id"] == want and "decision model chose it" in forced["rationale"]
     assert router.route(conn, tid, fp, cands, tiebreak=lambda q, pick, ag: None)["selected_agent_id"] == base["selected_agent_id"]
 
 
@@ -92,3 +98,31 @@ def test_registered_and_shadow_first(conn):
     from intentocracy import patterns
     assert patterns.check() == [] and plane.mode(conn, SUB) == "shadow"
     assert patterns.BY_ID["agent-router"].status == patterns.BY_ID["model-router"].status == "implemented"
+
+
+def ref_in(arm_control: bool):
+    return next(("task", f"tsk_{i}") for i in range(1000) if ar.holdout(("task", f"tsk_{i}")) == arm_control)
+
+
+def test_pool_scope_lets_the_ai_choose_beyond_ties_by_argmax(conn):
+    """Default scope: the decision model sees the measured evidence and its argmax decides, no margin."""
+    plane.set_mode(conn, SUB, "enforce", "t")
+    pick = cand("x:build@m")
+    q = [pick, cand("x:plan@m", p=0.6, cost=3.0), cand("x:default@m", p=0.95)]   # not tied with the pick
+    c = answer("a2", p=0.55)
+    assert ar.make_tiebreak(conn, c, "do it", ref=ref_in(False))(q, pick, AGENTS) == "x:plan@m"   # pool order: pick, default, plan
+    assert "p_accept 0.6" in str(c.calls) and "verified runs" in str(c.calls)
+
+
+def test_pool_holdout_keeps_the_ranker_and_records_the_arm(conn):
+    plane.set_mode(conn, SUB, "enforce", "t")
+    pick = cand("x:build@m")
+    out = ar.make_tiebreak(conn, answer("a1"), "do it", ref=ref_in(True))([pick, cand("x:plan@m", p=0.6)], pick, AGENTS)
+    assert out is None
+    det = db.loads(conn.execute("SELECT deterministic FROM gate_findings WHERE subsystem=?", (SUB,)).fetchone()[0])
+    assert (det["arm"], det["override"]) == ("ranker", "x:plan@m")   # what the AI wanted is still recorded
+
+
+def test_holdout_share_is_about_holdout():
+    share = sum(ar.holdout(("task", f"t{i}")) for i in range(5000)) / 5000
+    assert abs(share - ar.HOLDOUT) < 0.03

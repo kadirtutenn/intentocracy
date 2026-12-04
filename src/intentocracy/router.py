@@ -319,9 +319,10 @@ def route(conn, task_id: str, fingerprint: dict, candidates: list[dict], exclude
         # a semantically similar task this agent already passed under verification is exploited, not re-sampled
         pick = min([c for c in qualified if c in proven] or qualified, key=rank)
         swap = tiebreak and tiebreak(qualified, pick, {a["agent_id"]: a for a in candidates})
-        if swap and swap != pick["agent_id"]:        # semantic tie-break inside the tied set only (agentrouter)
+        if swap and swap != pick["agent_id"]:        # the decision model's choice (agentrouter: pool or tied scope)
+            swap_from = pick["agent_id"]
             pick = next(c for c in qualified if c["agent_id"] == swap)
-            tie_note = "; semantic tie-break among agents the ranker could not separate"
+            tie_note = f"; decision model chose it over the ranker's {swap_from}"
         basis = (f"Sovereign cost blend, expected cost {pick['expected_cost']}" if w is not None
                  else f"cost-first (Thompson off), expected cost {pick['expected_cost']}" if not thompson
                  else "high risk: best mean merit, no sampling" if risk == "high"
