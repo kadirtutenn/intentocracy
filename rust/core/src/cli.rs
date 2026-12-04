@@ -358,6 +358,9 @@ fn specs() -> Vec<Sub> {
             vec![P { optional: true, default: Some("summary"), ..pch("action", &["summary", "next", "show", "mark", "step", "add"]) }, popt("key"), popt("state")],
             vec![vs("blocker"), vs("by"), od("project", T::S, "."), fl("offline"), O { short: "-n", ..od("n", T::I, "5") }, vs("desc"), ap("deps"), ap("acceptance"), ap("verify"),
                  od("value", T::I, "5"), od("risk", T::S, "low"), od("scope", T::S, "M"), od("executor-class", T::S, "any"), fl("json")]),
+        mutating("system", "system router: open problems / scan / fix KEY [--agent ID | --router]",
+                 vec![P { optional: true, default: Some("list"), ..pch("action", &["list", "scan", "fix"]) }, popt("key")],
+                 vec![vs("agent"), fl("router"), od("project", T::S, "."), fl("json")]),
         mutating("router", "routing policy: `router policy show|set`", vec![pch("kind", &["policy"]), pch("action", &["show", "set"])],
                  vec![ap("pin"), ap("unpin"), o("exclude", K::Star), o("exploration-rate", K::Val(T::F)), o("cost-weight", K::Val(T::F))]),
         mutating("plane", "control plane: `plane concurrency show|set N` (parallel missions, 1..10)",
@@ -1184,8 +1187,16 @@ fn cmd_graph(a: &Args, cx: &mut Cx) -> R<i32> {
 
 /// `graph step --offline`: the runner runs the intent in this process, like Python's `offline_runner`.
 fn graph_step_offline(cx: &mut Cx, proj: &str) -> R<Option<Value>> {
+    let o = ollaya(cx.s);
+    with_offline_runner(cx, proj, |conn, run| {
+        let mid = taskgraph::root(conn, None)?;
+        Ok(taskgraph::step(conn, &mid, proj, run, Some(o as Arc<dyn PlaneClient>))?)
+    })
+}
+
+/// An intent body runner that runs in this process (no plane): `graph step` and `system fix` offline.
+fn with_offline_runner<T>(cx: &mut Cx, proj: &str, f: impl FnOnce(&Connection, &mut taskgraph::Runner) -> R<T>) -> R<T> {
     let conn = conn(cx)?;
-    let mid = taskgraph::root(&conn, None)?;
     let pt = load_pt(cx.s);
     let emb = memory::embedder_from(cx.s);
     let vault = crate::vault::root(Some(&conn))?;
@@ -1198,10 +1209,50 @@ fn graph_step_offline(cx: &mut Cx, proj: &str) -> R<Option<Value>> {
         let o = |k: &str, d: bool| body.get(k).map_or(d, crate::security::truthy);
         let verify_cmds: Vec<String> = body.get("verify").and_then(Value::as_array).map(|a| a.iter().map(py_str).collect()).unwrap_or_default();
         let project = body.get("project").and_then(Value::as_str).filter(|p| !p.is_empty()).unwrap_or(proj).to_string();
-        let opts = Opts { allow_write: o("allow_write", true), read_only: o("read_only", false), approve: o("approve", false), verify_cmds, ..Default::default() };
+        let opts = Opts { allow_write: o("allow_write", true), read_only: o("read_only", false), approve: o("approve", false), verify_cmds,
+                          agent: body.get("agent").and_then(Value::as_str).map(String::from), ..Default::default() };
         orchestrator::run_intent(&conn, &env, body["text"].as_str().unwrap_or_default(), Some(&project), &opts).map(|o| o.to_value()).map_err(|e| e.to_string())
     };
-    Ok(taskgraph::step(&conn, &mid, proj, &mut runner, Some(ollaya(s) as Arc<dyn PlaneClient>))?)
+    f(&conn, &mut runner)
+}
+
+fn cmd_system(a: &Args, cx: &mut Cx) -> R<i32> {
+    let (c, proj, json_out) = (plane(a, cx)?, project_path(&a.req("project")), a.flag("json"));
+    let action = a.s("action").unwrap_or_else(|| "list".into());
+    if action == "fix" {
+        let key = a.s("key").filter(|k| !k.is_empty()).ok_or_else(|| CliErr::Run("system fix needs a problem key (see `intentocracy system`)".into()))?;
+        let (agent, router) = (a.s("agent"), a.flag("router"));
+        let out = match c {
+            Some(c) => c.post("/system/fix", json!({"key": key, "agent": agent, "use_agent": router, "project": proj}), (3 * cx.s.run_timeout_s + 1200) as f64)?,
+            None => with_offline_runner(cx, &proj, |conn, run| Ok(crate::sysrouter::fix(conn, &key, agent.as_deref(), router, &proj, Some(run))?))?,
+        };
+        print_obj(cx, &out, json_out);
+        return Ok(0);
+    }
+    let out = match (action.as_str(), c) {
+        ("scan", Some(c)) => c.post0("/system/scan")?,
+        ("scan", None) => crate::sysrouter::scan(&conn(cx)?, (3 * cx.s.run_timeout_s) as f64)?,
+        (_, Some(c)) => json!({"open": c.get("/system")?["open"]}),
+        (_, None) => json!({"open": crate::sysrouter::open_problems(&conn(cx)?)?}),
+    };
+    if json_out {
+        print_obj(cx, &out, true);
+        return Ok(0);
+    }
+    if action == "scan" {
+        let n = |k: &str| out[k].as_array().map_or(0, Vec::len);
+        p!(cx, "opened {}, resolved {}", n("opened"), n("resolved"));
+    }
+    let rows = out["open"].as_array().cloned().unwrap_or_default();
+    for r in &rows {
+        let how = if crate::security::truthy(&r["own_fix"]) { "own fix or --agent" } else { "--agent only" };
+        let blocker = if crate::security::truthy(&r["blocker"]) { format!("\n         blocker: {}", py_str(&r["blocker"])) } else { String::new() };
+        p!(cx, "{} {}  [{how}]\n         {}{blocker}", pad(&py_str(&r["state"]), 8), py_str(&r["key"]), cut(&py_str(&r["description"]), 200));
+    }
+    if rows.is_empty() {
+        p!(cx, "no open system problems");
+    }
+    Ok(0)
 }
 
 fn cmd_session(a: &Args, cx: &mut Cx) -> R<i32> {
@@ -1303,6 +1354,7 @@ pub fn run_with(argv: &[String], s: &Settings, out: &mut dyn Write, err: &mut dy
         "improvements" => cmd_improvements(&a, &mut cx),
         "session" => cmd_session(&a, &mut cx),
         "graph" => cmd_graph(&a, &mut cx),
+        "system" => cmd_system(&a, &mut cx),
         "laya" => cmd_laya(&a, &mut cx),
         "ledger" => cmd_ledger(&a, &mut cx),
         "ctxecon" => cmd_ctxecon(&a, &mut cx),

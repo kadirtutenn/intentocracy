@@ -763,31 +763,58 @@ impl Plane {
         let mid = self.graph_mid(conn, body)?;
         let project = body.get("project").and_then(Value::as_str).filter(|p| !p.is_empty()).unwrap_or(".");
         let proj_path = crate::config::realpath(&crate::config::expanduser(project)).to_string_lossy().into_owned();
-        let me_pt = self.pt();
-        let mut runner = |intent: &Value| -> std::result::Result<Value, String> {
-            let text = intent.get("text").and_then(Value::as_str).unwrap_or_default();
-            let proj = intent.get("project").and_then(Value::as_str).filter(|p| !p.is_empty()).unwrap_or(&proj_path).to_string();
-            let o = |k: &str, d: bool| intent.get(k).map_or(d, truthy);
-            let verify: Vec<String> = intent.get("verify").and_then(Value::as_array).map(|a| a.iter().map(crate::util::py_str).collect()).unwrap_or_default();
-            if self.has_run_override() || !self.foreground_worker_alive() {
-                // one-shot: no worker to queue behind (or a test harness): run in this request's thread
-                let runner = if self.has_run_override() { self.runner_for("step") } else { self.runner.bound("step") };
-                let mut env = Env::new(&self.settings, &me_pt);
-                env.ollaya = Some(self.ollaya.clone() as Arc<dyn PlaneClient>);
-                env.embedder = self.embedder.as_deref();
-                env.run = Some(&*runner);
-                let opts = Opts { allow_write: o("allow_write", true), read_only: o("read_only", false), approve: o("approve", false), verify_cmds: verify, ..Default::default() };
-                return run_intent(conn, &env, text, Some(&proj), &opts).map(|o| o.to_value()).map_err(|e| err_text(&e));
-            }
-            let mut b = intent.clone();
-            b["project"] = json!(proj_path);
-            b["wait"] = json!(true);
-            let jid = self.submit(b);
-            self.wait_done(&jid, Some(Duration::from_secs((3 * self.settings.run_timeout_s + 1200).max(0) as u64)));
-            Ok(self.result(&jid).unwrap_or(json!({})))
-        };
+        let mut runner = |intent: &Value| self.run_intent_body(conn, intent, &proj_path);
         let res = taskgraph::step(conn, &mid, &proj_path, &mut runner, Some(self.ollaya.clone() as Arc<dyn PlaneClient>))?;
         Ok(res.unwrap_or_else(|| json!({"key": null, "outcome": null, "message": "no runnable task"})))
+    }
+
+    /// An intent body (graph step, system fix) run to its Outcome: in this thread when there is no worker to queue
+    /// behind, otherwise through the foreground queue (waits up to the run timeout).
+    pub fn run_intent_body(&self, conn: &Connection, intent: &Value, proj_path: &str) -> std::result::Result<Value, String> {
+        let text = intent.get("text").and_then(Value::as_str).unwrap_or_default();
+        let proj = intent.get("project").and_then(Value::as_str).filter(|p| !p.is_empty()).unwrap_or(proj_path).to_string();
+        let o = |k: &str, d: bool| intent.get(k).map_or(d, truthy);
+        let verify: Vec<String> = intent.get("verify").and_then(Value::as_array).map(|a| a.iter().map(crate::util::py_str).collect()).unwrap_or_default();
+        if self.has_run_override() || !self.foreground_worker_alive() {
+            // one-shot: no worker to queue behind (or a test harness): run in this request's thread
+            let runner = if self.has_run_override() { self.runner_for("step") } else { self.runner.bound("step") };
+            let pt = self.pt();
+            let mut env = Env::new(&self.settings, &pt);
+            env.ollaya = Some(self.ollaya.clone() as Arc<dyn PlaneClient>);
+            env.embedder = self.embedder.as_deref();
+            env.run = Some(&*runner);
+            let opts = Opts { allow_write: o("allow_write", true), read_only: o("read_only", false), approve: o("approve", false), verify_cmds: verify,
+                          agent: intent.get("agent").and_then(Value::as_str).map(String::from), ..Default::default() };
+            return run_intent(conn, &env, text, Some(&proj), &opts).map(|o| o.to_value()).map_err(|e| err_text(&e));
+        }
+        let mut b = intent.clone();
+        b["project"] = json!(proj_path);
+        b["wait"] = json!(true);
+        let jid = self.submit(b);
+        self.wait_done(&jid, Some(Duration::from_secs((3 * self.settings.run_timeout_s + 1200).max(0) as u64)));
+        Ok(self.result(&jid).unwrap_or(json!({})))
+    }
+
+    pub fn system_fix(&self, conn: &Connection, body: &Value) -> Result<Value> {
+        let key = body.get("key").and_then(Value::as_str).ok_or_else(|| Error::KeyNotFound("key".into()))?;
+        let project = body.get("project").and_then(Value::as_str).filter(|p| !p.is_empty()).unwrap_or(".");
+        let proj = crate::config::realpath(&crate::config::expanduser(project)).to_string_lossy().into_owned();
+        let mut runner = |intent: &Value| self.run_intent_body(conn, intent, &proj);
+        let agent = body.get("agent").and_then(Value::as_str);
+        crate::sysrouter::fix(conn, key, agent, body.get("use_agent").is_some_and(truthy), &proj, Some(&mut runner))
+    }
+
+    /// Daemon thread: scan every SCAN_EVERY_S; paused means paused. The auditor must never take the plane down.
+    fn system_loop(self: Arc<Self>) {
+        while !self.wait_stop(Duration::from_secs(crate::sysrouter::SCAN_EVERY_S)) {
+            if self.paused.load(Ordering::SeqCst) {
+                continue;
+            }
+            let Ok(conn) = self.conn() else { continue };
+            if let Err(e) = crate::sysrouter::scan(&conn, (3 * self.settings.run_timeout_s) as f64) {
+                let _ = db::record_event(&conn, "system.scan_error", Some(&json!({"error": err_text(&e)})), &Default::default(), true);
+            }
+        }
     }
 
     fn foreground_worker_alive(&self) -> bool {
@@ -964,10 +991,11 @@ pub fn serve(settings: &Settings, plane: Option<Arc<Plane>>, block: bool) -> Res
     let p = plane.clone();
     spawn("foreground-worker", Box::new(move || p.worker()));
     if !plane.has_run_override() { // an injected runner means a test harness: never touch real runtimes
-        let (a, b, c) = (plane.clone(), plane.clone(), plane.clone());
+        let (a, b, c, d) = (plane.clone(), plane.clone(), plane.clone(), plane.clone());
         spawn("discovery", Box::new(move || a.discovery_loop()));
         spawn("priors-refresh", Box::new(move || b.priors_loop()));
         spawn("titler", Box::new(move || c.titles_loop()));
+        spawn("system-router", Box::new(move || d.system_loop()));
     }
     let conn = plane.conn()?;
     if db::get_config(&conn, "night.enabled")?.is_none_or(|v| truthy(&v)) {
