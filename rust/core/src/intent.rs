@@ -147,8 +147,10 @@ pub fn no_project(home: &Path) -> Result<Value> {
               "git_sha": null, "is_git": false}))
 }
 
-pub fn create_intent(conn: &Connection, intent_id: &str, text: &str, risk: &str, project: &Value, verify_cmds: &[String]) -> Result<Value> {
+/// `goal` is the work when it is not the text itself (a bare follow-up continues its parent's goal).
+pub fn create_intent(conn: &Connection, intent_id: &str, text: &str, risk: &str, project: &Value, verify_cmds: &[String], goal: Option<&str>) -> Result<Value> {
     let text = crate::security::redact(text);
+    let goal = goal.map_or_else(|| text.clone(), crate::security::redact);
     let pid = project.get("project_id").filter(|v| !v.is_null()).cloned().unwrap_or(Value::Null);
     let has_project = crate::security::truthy(&pid);
     let mut constraints = vec!["Stay within the mandate's permissions".to_string()];
@@ -165,7 +167,7 @@ pub fn create_intent(conn: &Connection, intent_id: &str, text: &str, risk: &str,
         verify_cmds.iter().map(|c| format!("`{c}` exits 0")).collect()
     };
     let intent = json!({
-        "intent_id": intent_id, "raw_request_ref": format!("intents/{intent_id}"), "desired_outcome": normalize_goal(&text),
+        "intent_id": intent_id, "raw_request_ref": format!("intents/{intent_id}"), "desired_outcome": normalize_goal(&goal),
         "constraints": constraints, "priorities": ["correctness", "cost"], "risk": risk, "project_id": pid,
         "success_criteria": success,
     });
@@ -228,7 +230,7 @@ mod tests {
         let c = mem();
         let t = TempDir::new("int-").unwrap();
         let p = resolve_project(&c, git_repo(&t.0.join("proj")).to_str().unwrap()).unwrap();
-        let i = create_intent(&c, "int_1", "explain app.py", "low", &p, &["pytest -q".to_string()]).unwrap();
+        let i = create_intent(&c, "int_1", "explain app.py", "low", &p, &["pytest -q".to_string()], None).unwrap();
         assert_eq!(i["intent_id"], "int_1");
         let n: i64 = c.query_row("SELECT count(*) FROM events WHERE kind='intent.created'", [], |r| r.get(0)).unwrap();
         assert_eq!(n, 1);
