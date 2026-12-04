@@ -68,7 +68,7 @@ def _run_once(conn, settings: Settings, text: str, project_path, *, allow_write:
                artifact_refs: list | None = None, origin: str | None = None, project_how: str | None = None, title: str | None = None,
                summary: str | None = None, lanes=None, planned: dict | None = None,
                material_ref: str | None = None, intent_id: str | None = None, mission_id: str | None = None,
-               agent: str | None = None) -> Outcome:
+               agent: str | None = None, shared: dict | None = None) -> Outcome:
     t_start = time.monotonic()
     project = intents.resolve_project(conn, project_path) if project_path else intents.no_project(settings.home)
     intent_id = intent_id or db.new_id("int")
@@ -223,8 +223,15 @@ def _run_once(conn, settings: Settings, text: str, project_path, *, allow_write:
                                retry_history=retry_history)
 
     # --- context: earned, compact ---
-    ctx = context.compile_context(conn, text=text, project=project, embedder=embedder, ollaya=ollaya, intent_id=intent_id,
-                                  with_skills=wf is None)
+    if shared:   # a subtask: the parent's one compiled context, not a retrieval of its own (it rides in the shared block)
+        ctx = {**shared["ctx"], "lessons": [], "degraded": [], "skills": list(shared.get("skills", [])),
+               "skill_fragments": list(shared.get("skill_fragments", [])), "notes": list(shared.get("notes", []))}
+        # what THIS subtask carries: the shared block, its own bodies and handoffs (not the whole mission's pool)
+        ctx["tokens_estimate"] = context._tally(ctx)["tokens_estimate"] + plane.est_tokens(
+            shared["text"] + "".join(h["text"] for h in shared.get("handoffs", [])))
+    else:
+        ctx = context.compile_context(conn, text=text, project=project, embedder=embedder, ollaya=ollaya, intent_id=intent_id,
+                                      with_skills=wf is None)
     if wf:
         for sid in wf["skills"]:
             row = conn.execute("SELECT * FROM skills WHERE skill_id=? AND healthy=1", (sid,)).fetchone()
@@ -247,7 +254,9 @@ def _run_once(conn, settings: Settings, text: str, project_path, *, allow_write:
                                verify_cmds=checks_planned, worker_may_run=may_run, lessons=ctx["lessons"], timeout_s=settings.run_timeout_s,
                                skills=[s["name"] for s in ctx["skills"]],
                                task_type=task_type, raw_intent=text,
-                               extra_inputs=([{"type": "project_state", "text": ctx["project_state"]}] if has_project else [])
+                               extra_inputs=([{"type": "shared", "text": shared["text"]}] + shared.get("handoffs", [])
+                                             if shared else [])
+                               + ([{"type": "project_state", "text": ctx["project_state"]}] if has_project else [])
                                + [{"type": "skill", **f} for f in ctx["skill_fragments"]]
                                + [{"type": "knowledge", **n} for n in ctx.get("notes", [])]
                                + ingress.context(conn, follow_up_of, artifact_refs or [])
@@ -882,9 +891,12 @@ def _decomposed(conn, settings, out: Outcome, *, text, project, intent, fpd, age
     do = lambda busy: router.route(conn, plan_task, plan_fp, planners, busy=busy, enforce_policy=False)
     decision = lanes.route(conn, planners, do) if lanes else do(set())   # the planner occupies the job's slot
     planner = next(a for a in planners if a["agent_id"] == decision["selected_agent_id"])
+    # the mission's context is compiled ONCE: lessons now (the planner reads them), skills/notes only once a plan is valid
+    mctx = context.compile_context(conn, text=text, project=project, embedder=embedder, ollaya=ollaya,
+                                   intent_id=intent["intent_id"], with_skills=False)
+    out.degraded += mctx["degraded"]
     base = mandates.build_mandate(intent=intent, mission_id=mission_id, task_id=plan_task, fingerprint=fpd, write=False,
-                                  verify_cmds=[], lessons=memory.lessons_for(conn, text, project_id=project["project_id"],
-                                                                             embedder=embedder), timeout_s=settings.run_timeout_s,
+                                  verify_cmds=[], lessons=mctx["lessons"], timeout_s=settings.run_timeout_s,
                                   extra_inputs=[{"type": "retry", "text": _retry_text(retry_history) + _done_text(retry_history)}]
                                   if retry_history else [])
     trusted, errors = manager.atoms(explicit_checks), None
@@ -944,6 +956,13 @@ def _decomposed(conn, settings, out: Outcome, *, text, project, intent, fpd, age
     states.transition(conn, mission_id, "BUDGETED", f"parallel DAG within agent lanes, max {manager.MAX_TASKS} tasks")
     states.transition(conn, mission_id, "READY", decision["rationale"])
     states.transition(conn, mission_id, "RUNNING", "executing the plan")
+    context.earn(conn, mctx, text=text, embedder=embedder, ollaya=ollaya, intent_id=intent["intent_id"])
+    prior = list((retry_history or [{}])[-1].get("handoffs") or [])   # a resume: what earlier agents integrated, and why
+    brief = {"ctx": mctx, "text": context.shared_block(text, plan, mctx, prior)}
+    db.record_event(conn, "context.shared", {"tasks": len(plan), "tokens": plane.est_tokens(brief["text"]),
+                                             "skills": [s["name"] for s in mctx["skills"]], "lessons": len(mctx["lessons"])},
+                    mission_id=mission_id, intent_id=intent["intent_id"])
+    ancestors, notes = manager._ancestors(plan), {}   # plan is topological
     for t in plan:
         conn.execute("""INSERT INTO tasks(task_id, mission_id, parent_task_id, bucket, description, acceptance, scope, created_at)
                         VALUES (?,?,?,?,?,?,?,?)""", (db.new_id("tsk"), mission_id, task_id, t["bucket"], t["description"],
@@ -970,7 +989,9 @@ def _decomposed(conn, settings, out: Outcome, *, text, project, intent, fpd, age
                               approve=approve, verify_cmds=verify_cmds or ([t["check"]] if t["check"] else []), ollaya=ollaya,
                               embedder=embedder, run=run, base_ref=base, parent_intent_id=intent["intent_id"],
                               parent_mission_id=mission_id, depth=depth + 1, lanes=lane,
-                              planned=manager.fingerprint(t, t["description"], write, fpd["risk"]))
+                              planned=manager.fingerprint(t, t["description"], write, fpd["risk"]),
+                              shared={**brief, **context.for_task(mctx, t, plan),
+                                      "handoffs": context.handoffs_for(t, plan, notes, ancestors)})
         finally:
             lane.release()
             tconn.close()
@@ -1034,6 +1055,7 @@ def _decomposed(conn, settings, out: Outcome, *, text, project, intent, fpd, age
                         continue
                     integrated = True
                 merged.add(t["key"])
+                notes[t["key"]] = context.handoff(conn, t["key"], o.run_id)
     results = [results[t["key"]] for t in plan if t["key"] in results]
     branch = integ_branch if integrated else None
     if failed:
@@ -1046,7 +1068,8 @@ def _decomposed(conn, settings, out: Outcome, *, text, project, intent, fpd, age
             out.accepted = False
             out.evidence = {**o.evidence, "branch": branch, "resume": True,
                             "unmet": [f"subtask {t['key']} ({t['description'][:120]}) failed"] + o.evidence["unmet"],
-                            "integrated": [x["description"][:160] for x in plan if x["key"] in merged]}
+                            "integrated": [x["description"][:160] for x in plan if x["key"] in merged],
+                            "handoffs": prior + [notes[x["key"]] for x in plan if notes.get(x["key"])]}
         return out
     states.transition(conn, mission_id, "VERIFYING", "integrated result")
     # the Sovereign's own acceptance criteria, on the integrated branch

@@ -94,7 +94,8 @@ def test_timeout_retry_decomposes(conn, settings, tmp_path):
 
     def run(cmd, **kw):  # the whole task is too big for one agent's time budget; its atomic parts are not
         prompt = cmd[cmd.index("-p") + 1]
-        if "Decompose into " not in prompt and "the two text files" in prompt:
+        mission = next((l for l in prompt.splitlines() if l.startswith("MISSION:")), "")   # subtasks quote the goal too
+        if "Decompose into " not in prompt and "the two text files" in mission:
             raise subprocess.TimeoutExpired(cmd, kw["timeout"])
         return base(cmd, **kw)
     proj = git_repo(tmp_path / "p")
@@ -320,3 +321,86 @@ def test_planner_provider_failure_falls_back_to_another_planner(conn, settings, 
     assert out.state == "ARCHIVED", out.message
     assert len(calls) == 2
     assert conn.execute("SELECT count(*) FROM events WHERE kind='decompose.planner_failed'").fetchone()[0] == 1
+
+
+def test_subtasks_share_one_context_and_hand_off_results(conn, settings, tmp_path, monkeypatch):
+    # architecture by one agent, writing by another: the writer sees the architect's decision and the same shared block
+    from intentocracy import context
+    compiled = []
+    real = context.compile_context
+    monkeypatch.setattr(context, "compile_context", lambda *a, **k: compiled.append(k["text"]) or real(*a, **k))
+    earned, real_earn = [], context.earn
+    monkeypatch.setattr(context, "earn", lambda *a, **k: earned.append(k["text"]) or real_earn(*a, **k))
+    prompts = {}
+
+    class Arch(Dag):
+        def __call__(self, cmd, **kw):
+            prompt = cmd[cmd.index("-p") + 1]
+            mission = next((l for l in prompt.splitlines() if l.startswith("MISSION:")), "")
+            if "Decompose into " not in prompt:
+                prompts["arch" if "alpha" in mission else "write"] = prompt
+            if "alpha" in mission and "Decompose into " not in prompt:
+                (Path(kw["cwd"]) / "a.txt").write_text("alpha\n")
+                return subprocess.CompletedProcess(cmd, 0, json.dumps({"result": json.dumps(
+                    {"STATUS": "DONE", "RESULT": "ARCH-DECISION: use a plain text store"}), "usage": {"input_tokens": 5}}), "")
+            return super().__call__(cmd, **kw)
+
+    agent(conn, "claude:default@haiku")
+    proj, fake = git_repo(tmp_path / "proj"), Arch([task("t1", "alpha", "a.txt"), task("t2", "beta", "b.txt", deps=["t1"])])
+    out = orchestrator.run_intent(conn, settings, "create the text files", proj, allow_write=True, decompose=True, run=fake)
+    assert out.state == "ARCHIVED", out.message
+    assert compiled == ["create the text files"]   # one compile for the whole mission, none per subtask
+    assert earned == ["create the text files"]     # skills/notes once, after the plan was valid
+    head = lambda p: p[: p.index("MISSION:")]
+    assert head(prompts["arch"]) == head(prompts["write"]) and "OVERALL GOAL: create the text files" in head(prompts["write"])
+    assert "HANDOFF FROM SUBTASK t1" in prompts["write"] and "ARCH-DECISION" in prompts["write"]
+    assert "HANDOFF" not in prompts["arch"]
+    assert conn.execute("SELECT count(*) FROM events WHERE kind='context.shared'").fetchone()[0] == 1
+
+
+def test_skill_bodies_go_only_to_the_tasks_they_concern():
+    from intentocracy import context
+    plan = [task("t1", "alpha", "a.txt"), task("t2", "beta", "b.txt"), task("t3", "gamma", "c.txt")]
+    ctx = {"skills": [{"skill_id": "s1"}, {"skill_id": "s2"}],
+           "skill_fragments": [{"name": "alpha-style", "text": "how to write alpha"}, {"name": "general", "text": "zzz qqq"}],
+           "notes": [{"name": "vault:beta.md", "text": "beta notes"}], "lessons": []}
+    got = {t["key"]: context.for_task(ctx, t, plan) for t in plan}
+    assert [f["name"] for f in got["t1"]["skill_fragments"]] == ["alpha-style", "general"]   # unmatched: everyone
+    assert [f["name"] for f in got["t2"]["skill_fragments"]] == ["general"] and got["t2"]["notes"] == ctx["notes"]
+    assert got["t1"]["skills"] == [{"skill_id": "s1"}, {"skill_id": "s2"}] and got["t3"]["notes"] == []
+    repair = context.for_task(ctx, {"key": "repair", "description": "x"}, plan)
+    assert len(repair["skill_fragments"]) == 2 and len(repair["notes"]) == 1
+    block = context.shared_block("goal", plan, ctx)
+    assert "alpha-style" in block and "how to write alpha" not in block   # titles shared, bodies routed
+
+
+def test_handoffs_are_bounded():
+    from intentocracy import context
+    plan = [task(f"t{i}", "w", f"{i}.txt", deps=[f"t{i-1}"] if i else []) for i in range(8)]
+    notes = {t["key"]: {"type": "handoff", "name": t["key"], "text": ("word " * 400)[:1500]} for t in plan[:7]}
+    anc = manager._ancestors(plan)
+    got = context.handoffs_for(plan[7], plan, notes, anc)
+    assert len(got[-1]["text"]) == 1500 and got[-1]["name"] == "t6"       # direct dependency whole
+    assert all(len(h["text"]) <= 300 for h in got[:-1])                    # ancestors clipped
+    assert sum(len(h["text"]) for h in got) <= context.HANDOFF_TOTAL
+    assert context.handoffs_for(plan[0], plan, notes, anc) == []
+    assert len(context.handoffs_for({"key": "repair"}, plan, notes, anc)) == 7   # repair: every part, clipped
+
+
+def test_resumed_dag_carries_earlier_handoffs(conn, settings, tmp_path):
+    # the DAG fails after t1 merged; the re-planned task sees what t1's agent reported, not only that it exists
+    seen = []
+
+    class Rec(Dag):
+        def __call__(self, cmd, **kw):
+            seen.append(cmd[cmd.index("-p") + 1])
+            return super().__call__(cmd, **kw)
+    agent(conn, "claude:default@haiku")
+    db.set_config(conn, "plane.agent_capacity", {"claude:default@haiku": 2}, reason="t")
+    proj, fake = git_repo(tmp_path / "proj"), Rec([task("t1", "alpha", "a.txt"), task("t2", "beta", "b.txt", deps=["t1"])])
+    fake.fail, fake.replan = {"beta": 2}, [{**task("t2", "beta", "b.txt"), "description": "write b.txt with beta, again"}]
+    out = orchestrator.run_intent(conn, settings, "create the text files", proj, allow_write=True, decompose=True,
+                                  verify_cmds=["test -f a.txt", "test -f b.txt"], run=fake)
+    assert out.state == "ARCHIVED" and len(out.attempts) == 2, out.message
+    resumed = [x for x in seen if "Decompose into " not in x and "again" in x.split("MISSION:")[1][:200]]
+    assert resumed and all("ALREADY DONE BY EARLIER AGENTS" in x and "- t1 (claude:default@haiku): done" in x for x in resumed)
