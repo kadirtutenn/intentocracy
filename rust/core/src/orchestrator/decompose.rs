@@ -89,7 +89,16 @@ pub(super) fn decomposed(conn: &Connection, env: &Env, mut out: Outcome, p: &Pla
         planners.iter().find(|a| a["agent_id"] == d["selected_agent_id"]).cloned().ok_or_else(|| Error::KeyNotFound(py_str(&d["selected_agent_id"])))
     };
     let mut planner = pick(&planners, &decision)?;
-    let lessons = memory::lessons_for(conn, text, nz(&Some(py_str(&project["project_id"]))), env.embedder, 3, 1200)?.items;
+    // the mission's context is compiled ONCE: lessons now (the planner reads them), skills/notes only once a plan is valid
+    let mut co = context::CompileOpts::new(text, project);
+    co.embedder = env.embedder;
+    co.ollaya = env.ollaya.clone();
+    co.intent_id = Some(&intent_id);
+    co.with_skills = false;
+    co.vault_root = env.vault_root;
+    let mut mctx = context::compile_context(conn, &co)?;
+    out.degraded.extend(mctx["degraded"].as_array().into_iter().flatten().map(py_str));
+    let lessons: Vec<String> = mctx["lessons"].as_array().into_iter().flatten().map(py_str).collect();
     let extra_inputs = if p.retry_history.is_empty() { vec![] } else {
         vec![json!({"type": "retry", "text": format!("{}{}", retry_text(p.retry_history), done_text(p.retry_history))})]
     };
@@ -186,6 +195,22 @@ pub(super) fn decomposed(conn: &Connection, env: &Env, mut out: Outcome, p: &Pla
     tr(conn, &mission_id, "BUDGETED", &format!("parallel DAG within agent lanes, max {} tasks", manager::MAX_TASKS), Value::Null)?;
     tr(conn, &mission_id, "READY", &rationale, Value::Null)?;
     tr(conn, &mission_id, "RUNNING", "executing the plan", Value::Null)?;
+    context::earn(conn, &mut mctx, &co)?;
+    // a resume: what earlier agents integrated, and why
+    let prior: Vec<Value> = p.retry_history.last().and_then(|h| h["handoffs"].as_array().cloned()).unwrap_or_default();
+    let brief = context::shared_block(text, &plan, &mctx, &prior);
+    ev(conn, "context.shared", json!({"tasks": plan.len(), "tokens": plane::est_tokens(&json!(brief)),
+        "skills": mctx["skills"].as_array().into_iter().flatten().map(|s| s["name"].clone()).collect::<Vec<_>>(),
+        "lessons": mctx["lessons"].as_array().map_or(0, Vec::len)}), &mrefs)?;
+    let ancestors = manager::ancestors(&plan); // plan is topological
+    let mut notes: HashMap<String, Value> = HashMap::new();
+    let task_shared = |t: &Value, notes: &HashMap<String, Value>| -> Value {
+        let mut sh = context::for_task(&mctx, t, &plan);
+        sh["ctx"] = mctx.clone();
+        sh["text"] = json!(brief);
+        sh["handoffs"] = json!(context::handoffs_for(t, &plan, notes, &ancestors));
+        sh
+    };
     for t in &plan {
         conn.execute("INSERT INTO tasks(task_id, mission_id, parent_task_id, bucket, description, acceptance, scope, created_at) VALUES (?,?,?,?,?,?,?,?)",
                      params![db::new_id("tsk"), mission_id, task_id, t["bucket"].as_str(), py_str(&t["description"]),
@@ -205,7 +230,7 @@ pub(super) fn decomposed(conn: &Connection, env: &Env, mut out: Outcome, p: &Pla
     let stop = AtomicBool::new(false); // set on the first failure: subtasks still queued for a lane are cancelled
 
     // one thread per subtask, each with its own sqlite connection (daemon pool pattern)
-    let sub = |t: &Value, base: &str, verify_cmds: Option<&[String]>| -> SubResult {
+    let sub = |t: &Value, base: &str, verify_cmds: Option<&[String]>, mshared: Value| -> SubResult {
         let tconn = db::connect(&settings.db_path().to_string_lossy()).map_err(|e| format!("{e:?}"))?;
         let lane = shared.job(&db::new_id("job"), || stop.load(Ordering::SeqCst) || env.lanes.is_some_and(JobLane::cancelled));
         let sub_env = Env { lanes: Some(&lane), observe: None, ..env.clone() };
@@ -214,7 +239,7 @@ pub(super) fn decomposed(conn: &Connection, env: &Env, mut out: Outcome, p: &Pla
             allow_write: p.write, read_only: p.read_only, approve: p.approve,
             verify_cmds: verify_cmds.map_or(check, <[String]>::to_vec), base_ref: Some(base.into()),
             parent_intent_id: Some(intent_id.clone()), parent_mission_id: Some(mission_id.clone()), depth: p.depth + 1,
-            planned: manager::fingerprint(t, &py_str(&t["description"]), p.write, &risk), ..Default::default() });
+            planned: manager::fingerprint(t, &py_str(&t["description"]), p.write, &risk), shared: Some(mshared), ..Default::default() });
         lane.release();
         r.map_err(|e| char_slice(&format!("{e:?}"), 0, 200))
     };
@@ -228,11 +253,11 @@ pub(super) fn decomposed(conn: &Connection, env: &Env, mut out: Outcome, p: &Pla
     let mut integrated = false;
     let (tx, rx) = mpsc::channel::<(String, SubResult)>();
     let sched: Result<()> = std::thread::scope(|s| {
-        let spawn = |t: &Value, base: String| {
+        let spawn = |t: &Value, base: String, sh: Value| {
             let (t, tx, key) = (t.clone(), tx.clone(), py_str(&t["key"]));
             let sub = &sub;
             s.spawn(move || {
-                let r = sub(&t, &base, None);
+                let r = sub(&t, &base, None, sh);
                 let _ = tx.send((key, r));
             });
         };
@@ -245,7 +270,7 @@ pub(super) fn decomposed(conn: &Connection, env: &Env, mut out: Outcome, p: &Pla
                     started.insert(key.clone());
                     bases.insert(key.clone(), head.clone());
                     running.insert(key, t.clone());
-                    spawn(&t, head.clone());
+                    spawn(&t, head.clone(), task_shared(&t, &notes));
                 }
             }
             if running.is_empty() {
@@ -323,10 +348,13 @@ pub(super) fn decomposed(conn: &Connection, env: &Env, mut out: Outcome, p: &Pla
                         let head = head_of(&integ)?;
                         bases.insert(key.clone(), head.clone());
                         running.insert(key.clone(), t.clone());
-                        spawn(&t, head);
+                        spawn(&t, head, task_shared(&t, &notes));
                         continue;
                     }
                     integrated = true;
+                }
+                if let Some(h) = context::handoff(conn, &key, o.as_ref().and_then(|o| o.run_id.as_deref()))? {
+                    notes.insert(key.clone(), h);
                 }
                 merged.insert(key);
             }
@@ -358,6 +386,9 @@ pub(super) fn decomposed(conn: &Connection, env: &Env, mut out: Outcome, p: &Pla
             e["resume"] = json!(true);
             e["unmet"] = json!(unmet);
             e["integrated"] = json!(plan.iter().filter(|x| merged.contains(&py_str(&x["key"]))).map(|x| char_slice(&py_str(&x["description"]), 0, 160)).collect::<Vec<_>>());
+            let mut hs = prior.clone();
+            hs.extend(plan.iter().filter_map(|x| notes.get(&py_str(&x["key"])).cloned()));
+            e["handoffs"] = json!(hs);
             out.evidence = e;
         }
         return Ok(out);
@@ -381,7 +412,7 @@ pub(super) fn decomposed(conn: &Connection, env: &Env, mut out: Outcome, p: &Pla
             "The parts of this task were each implemented and merged, but the integrated result fails its acceptance checks. Make the smallest change \
              that makes them pass, without rewriting the parts.\nTask: {}\nFailing checks:\n{failing}", char_slice(text, 0, 1500)),
             "check": null, "bucket": null, "size": "S"});
-        let fix = sub(&repair, &head, Some(p.explicit_checks)).map_err(Error::Value)?;
+        let fix = sub(&repair, &head, Some(p.explicit_checks), task_shared(&repair, &notes)).map_err(Error::Value)?;
         results.push(json!({"key": "repair", "task": "repair the integrated result", "state": fix.state, "agent": fix.agent_id, "run": fix.run_id}));
         if fix.state == "ARCHIVED" && fix.branch.is_some() {
             branch = fix.branch.clone();

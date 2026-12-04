@@ -157,7 +157,7 @@ pub fn topological(plan: &[Value]) -> Option<Vec<Value>> {
 }
 
 /// topological order: every dependency's ancestors are already known
-fn ancestors(plan: &[Value]) -> HashMap<String, HashSet<String>> {
+pub(crate) fn ancestors(plan: &[Value]) -> HashMap<String, HashSet<String>> {
     let mut out: HashMap<String, HashSet<String>> = HashMap::new();
     for t in plan {
         let mut set: HashSet<String> = HashSet::new();

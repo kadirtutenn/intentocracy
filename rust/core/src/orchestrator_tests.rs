@@ -175,7 +175,7 @@ mod manager_tests {
         let run = move |s: &RunSpec| {
             // the whole task is too big for one agent's time budget; its atomic parts are not
             let p = prompt_of(s);
-            if !p.contains("Decompose into ") && p.contains("the two text files") {
+            if !p.contains("Decompose into ") && mission_line(&p).contains("the two text files") { // subtasks quote the goal too
                 return Err(RunError::Timeout { stdout: String::new(), stderr: String::new() });
             }
             base(s)
@@ -218,6 +218,7 @@ mod manager_tests {
         peak: i64,
         seen: HashMap<String, Vec<Vec<String>>>,
         plans: Vec<String>,
+        prompts: Vec<String>,
     }
 
     impl Dag {
@@ -234,6 +235,7 @@ mod manager_tests {
                 std::fs::write(s.cwd.join("c.txt"), "fixed\n").unwrap();
                 wr = json!({"STATUS": "DONE", "RESULT": "repaired"});
             } else {
+                self.st.lock().unwrap().prompts.push(prompt.clone());
                 let mission = mission_line(&prompt);
                 if mission.contains("verify the files") {
                     return claude(&json!({"STATUS": "DONE", "RESULT": "verified"})); // changes nothing: its check passes on what the deps left
@@ -429,6 +431,53 @@ mod manager_tests {
         let twelve: Vec<Value> = (0..12).map(|i| json!(format!("t{i}"))).collect();
         assert_eq!(manager::parse_plan(Some(&json!({"TASKS": twelve})), &none).unwrap().len(), manager::MAX_TASKS);
         assert_eq!(manager::MAX_TASKS, 8);
+    }
+
+    #[test]
+    fn subtasks_share_one_context_and_hand_off_results() {
+        // architecture by one agent, writing by another: the writer sees the architect's decision and the same shared block
+        let h = h();
+        h.agent("claude:default@haiku");
+        let proj = h.repo("proj");
+        let fake = Dag { plan: json!({"STATUS": "DONE", "RESULT": "plan", "TASKS": [task("t1", "alpha", "a.txt", &[], None),
+                                                                                    task("t2", "beta", "b.txt", &["t1"], None)]}),
+                         replan: None, st: Default::default(), fail: Default::default() };
+        let run = |s: &RunSpec| {
+            let p = prompt_of(s);
+            if !p.contains("Decompose into ") && mission_line(&p).contains("alpha") {
+                fake.st.lock().unwrap().prompts.push(p);
+                std::fs::write(s.cwd.join("a.txt"), "alpha\n").unwrap();
+                return claude(&json!({"STATUS": "DONE", "RESULT": "ARCH-DECISION: use a plain text store"}));
+            }
+            fake.call(s)
+        };
+        let o = Opts { allow_write: true, decompose: true, ..Default::default() };
+        let out = h.run("create the text files", &proj, &o, &run);
+        assert_eq!(out.state, "ARCHIVED", "{}", out.message);
+        let st = fake.st.lock().unwrap();
+        let find = |w: &str| st.prompts.iter().find(|p| mission_line(p).contains(w)).cloned().unwrap();
+        let (arch, write) = (find("alpha"), find("beta"));
+        let head = |p: &str| p[..p.find("MISSION:").unwrap()].to_string();
+        assert_eq!(head(&arch), head(&write));
+        assert!(head(&write).contains("OVERALL GOAL: create the text files"));
+        assert!(write.contains("HANDOFF FROM SUBTASK t1") && write.contains("ARCH-DECISION") && !arch.contains("HANDOFF"));
+        let n: i64 = h.conn.query_row("SELECT count(*) FROM events WHERE kind='context.shared'", [], |r| r.get(0)).unwrap();
+        assert_eq!(n, 1);
+    }
+
+    #[test]
+    fn resumed_dag_carries_earlier_handoffs() {
+        // the DAG fails after t1 merged; the re-planned task sees what t1's agent reported, not only that it exists
+        let h = h();
+        let mut replan = task("t2", "beta", "b.txt", &[], None);
+        replan["description"] = json!("write b.txt with beta, again");
+        let (out, fake, _) = dag(&h, vec![task("t1", "alpha", "a.txt", &[], None), task("t2", "beta", "b.txt", &["t1"], None)],
+                                 &["test -f a.txt", "test -f b.txt"], &[("beta", 2)], Some(vec![replan]));
+        assert!(out.state == "ARCHIVED" && out.attempts.len() == 2, "{}", out.message);
+        let st = fake.st.lock().unwrap();
+        let resumed: Vec<&String> = st.prompts.iter().filter(|p| mission_line(p).contains("again")).collect();
+        assert!(!resumed.is_empty() && resumed.iter().all(|p| p.contains("ALREADY DONE BY EARLIER AGENTS")
+                                                              && p.contains("- t1 (claude:default@haiku): done")));
     }
 
     #[test]

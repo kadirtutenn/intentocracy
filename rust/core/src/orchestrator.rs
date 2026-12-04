@@ -103,6 +103,9 @@ pub struct Opts {
     pub intent_id: Option<String>,
     pub mission_id: Option<String>,
     pub max_attempts: Option<usize>,
+    /// a subtask of a decomposition: the parent's one compiled context ({ctx, text, skills, skill_fragments, notes,
+    /// handoffs}), used instead of a retrieval of its own
+    pub shared: Option<Value>,
 }
 
 impl Opts {
@@ -445,7 +448,20 @@ fn run_once(conn: &Connection, env: &Env, text: &str, project_path: Option<&str>
     }
 
     // --- context: earned, compact ---
-    let mut ctx = {
+    let mut ctx = if let Some(sh) = &o.shared {
+        // a subtask: the parent's one compiled context, not a retrieval of its own (it rides in the shared block)
+        let mut c = sh["ctx"].clone();
+        c["lessons"] = json!([]);
+        c["degraded"] = json!([]);
+        for k in ["skills", "skill_fragments", "notes"] {
+            c[k] = if sh[k].is_array() { sh[k].clone() } else { json!([]) };
+        }
+        context::tally(&mut c);
+        // what THIS subtask carries: the shared block, its own bodies and handoffs (not the whole mission's pool)
+        let carried: String = std::iter::once(py_str(&sh["text"])).chain(sh["handoffs"].as_array().into_iter().flatten().map(|h| py_str(&h["text"]))).collect();
+        c["tokens_estimate"] = json!(c["tokens_estimate"].as_i64().unwrap_or(0) + plane::est_tokens(&json!(carried)));
+        c
+    } else {
         let mut co = context::CompileOpts::new(text, &project);
         co.embedder = env.embedder;
         co.ollaya = env.ollaya.clone();
@@ -490,6 +506,10 @@ fn run_once(conn: &Connection, env: &Env, text: &str, project_path: Option<&str>
     let verify_permission = db::get_config(conn, "worker.verify_permission")?.is_none_or(|v| security::truthy(&v));
     let may_run = if write && verify_permission { mandate::admitted_commands(&checks_planned) } else { vec![] };
     let mut extra: Vec<Value> = vec![];
+    if let Some(sh) = &o.shared {
+        extra.push(json!({"type": "shared", "text": sh["text"]}));
+        extra.extend(sh["handoffs"].as_array().cloned().unwrap_or_default());
+    }
     if has_project {
         extra.push(json!({"type": "project_state", "text": ctx["project_state"]}));
     }
