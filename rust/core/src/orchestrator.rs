@@ -106,6 +106,8 @@ pub struct Opts {
     /// a subtask of a decomposition: the parent's one compiled context ({ctx, text, skills, skill_fragments, notes,
     /// handoffs}), used instead of a retrieval of its own
     pub shared: Option<Value>,
+    /// the Sovereign named the worker: it still has to be eligible, and it works alone (no swarm)
+    pub agent: Option<String>,
 }
 
 impl Opts {
@@ -388,9 +390,18 @@ fn run_once(conn: &Connection, env: &Env, text: &str, project_path: Option<&str>
         let shown = if excluded.is_empty() { "none discovered; run `intentocracy discover`".to_string() } else { py_repr(&Value::Object(excluded.clone())) };
         return block(conn, out, &format!("no eligible agent ({shown})"), None);
     }
+    let pinned = o.agent.as_deref().filter(|a| !a.is_empty());
+    if let Some(a) = pinned {
+        // the Sovereign named the worker: it still has to be eligible, and it works alone
+        candidates.retain(|c| c["agent_id"].as_str() == Some(a));
+        if candidates.is_empty() {
+            let why = excluded.get(a).map_or_else(|| "not discovered or not healthy".to_string(), py_str);
+            return block(conn, out, &format!("{a} is not eligible for this task: {why}"), None);
+        }
+    }
 
     // --- progressive swarm: frontier work only, and only once single-agent routing has proven itself ---
-    if o.frontier || fp.complexity >= 3 {
+    if pinned.is_none() && (o.frontier || fp.complexity >= 3) {
         let (is_frontier, why) = swarm::frontier(conn, env.ollaya.as_ref(), text, &fpd, o.frontier, Some(&intent_id))?;
         let not_ready = if is_frontier { swarm::readiness(conn)? } else { None };
         if is_frontier && (not_ready.is_some() || write) {
