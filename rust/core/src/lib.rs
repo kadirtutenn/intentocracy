@@ -64,6 +64,7 @@ pub mod session;
 pub mod skills;
 pub mod states;
 pub mod swarm;
+pub mod sysrouter;
 pub mod taskgraph;
 pub mod titles;
 pub mod uiapi;

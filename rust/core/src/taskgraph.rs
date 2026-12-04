@@ -30,16 +30,21 @@ pub fn scope_cost(scope: &str) -> f64 {
 
 /// The graph's mission (created once; kept in READY so the lifecycle never archives it).
 pub fn root(conn: &Connection, project_id: Option<&str>) -> Result<String> {
+    root_named(conn, project_id, ROOT_TEXT)
+}
+
+/// `root(..., text=)`: `text` names the graph (the system router keeps its own).
+pub fn root_named(conn: &Connection, project_id: Option<&str>, text: &str) -> Result<String> {
     let row: Option<String> = conn
         .prepare_cached("SELECT m.mission_id FROM missions m JOIN intents i ON i.intent_id=m.intent_id WHERE i.raw_request=? ORDER BY m.created_at LIMIT 1")?
-        .query_row([ROOT_TEXT], |r| r.get(0))
+        .query_row([text], |r| r.get(0))
         .optional()?;
     if let Some(m) = row {
         return Ok(m);
     }
     let (t, iid, mid) = (db::now(), db::new_id("int"), db::new_id("mis"));
     conn.execute("INSERT INTO intents(intent_id, raw_request, desired_outcome, risk, project_id, created_at) VALUES (?,?,?,?,?,?)",
-                 rusqlite::params![iid, ROOT_TEXT, ROOT_TEXT, "medium", project_id, t])?;
+                 rusqlite::params![iid, text, text, "medium", project_id, t])?;
     conn.execute("INSERT INTO missions(mission_id, intent_id, project_id, state, created_at, updated_at) VALUES (?,?,?,?,?,?)",
                  rusqlite::params![mid, iid, project_id, "NEW", t, t])?;
     for s in ["CLASSIFIED", "PLANNED", "BUDGETED", "READY"] {

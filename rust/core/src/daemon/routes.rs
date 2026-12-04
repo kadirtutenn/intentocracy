@@ -7,7 +7,7 @@ use crate::memory::SearchOpts;
 use crate::security::truthy;
 use crate::util::{py_repr_str, py_str, query_maps};
 use crate::{agentalerts, agentusage, archmap, autocompact, champions, classify, db, dbview, economics, feed, improve, ingress, memory, night,
-            orchestrator, priors, registry, router, routerpolicy, routerstats, security, session, taskgraph, uiapi};
+            orchestrator, priors, registry, router, routerpolicy, routerstats, security, session, sysrouter, taskgraph, uiapi};
 use rusqlite::Connection;
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
@@ -340,6 +340,7 @@ fn get(pl: &Arc<Plane>, conn: &Connection, parts: &[&str], q: &Q) -> Result<(u16
             ok(json!({"items": hits.items, "degraded": hits.degraded}))
         }
         ["graph"] | ["graph", "summary"] => ok(pl.graph_summary(conn)?),
+        ["system"] => ok(json!({"open": sysrouter::open_problems(conn)?})),
         ["graph", "next"] => {
             let default = match qs("limit") {
                 Some(l) => int_of(l)?,
@@ -517,6 +518,8 @@ fn post(pl: &Arc<Plane>, conn: &Connection, parts: &[&str], body: &Value) -> Res
             }
             ok(found)
         }
+        ["system", "scan"] => ok(sysrouter::scan(conn, (3 * pl.settings.run_timeout_s) as f64)?),
+        ["system", "fix"] => ok(pl.system_fix(conn, body)?),
         ["graph", "add"] => ok(pl.graph_add(conn, body)?),
         ["graph", "mark"] => ok(pl.graph_mark(conn, body)?),
         ["graph", "next"] => ok(json!(pl.graph_next(conn, n_of(body)?)?)),
