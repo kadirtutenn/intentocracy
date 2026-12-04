@@ -818,7 +818,7 @@ fn route_inner(conn: &Connection, pt: &PriorTable, task_id: &str, fp: &Value, ca
         Rank::CostFirst
     };
     let econ = if in_scope { economic(conn, &mut cands, &near, !proven.is_empty(), fp, &pol)? } else { None };
-    let mut tie_note = "";
+    let mut tie_note = String::new();
     let (mut pick, mut why): (usize, String);
     if let Some((p, wy, expl)) = econ {
         (pick, why, exploration) = (p, wy, expl);
@@ -839,10 +839,10 @@ fn route_inner(conn: &Connection, pt: &PriorTable, task_id: &str, fp: &Value, ca
             let agents: Map<String, Value> = candidates.iter().map(|a| (str_of(a, "agent_id").to_string(), a.clone())).collect();
             if let Some(swap) = tb(&qv, &cands[pick].to_value(), &agents)? {
                 if swap != cands[pick].agent_id {
-                    // semantic tie-break inside the tied set only (agentrouter)
+                    // the decision model's choice (agentrouter: pool or tied scope)
                     if let Some(i) = qualified.iter().copied().find(|i| cands[*i].agent_id == swap) {
+                        tie_note = format!("; decision model chose it over the ranker's {}", cands[pick].agent_id);
                         pick = i;
-                        tie_note = "; semantic tie-break among agents the ranker could not separate";
                     }
                 }
             }
@@ -878,7 +878,7 @@ fn route_inner(conn: &Connection, pt: &PriorTable, task_id: &str, fp: &Value, ca
             } else {
                 pick = pc;
                 exploration = false;
-                tie_note = "";
+                tie_note.clear();
                 why = format!("pinned by Sovereign policy for {bucket} (p_accept {}, cost tier {})", db::py_float_repr(cands[pc].p_accept), cands[pc].tier);
             }
         } else {
@@ -899,7 +899,8 @@ fn route_inner(conn: &Connection, pt: &PriorTable, task_id: &str, fp: &Value, ca
         let nxt = order[pos];
         let kind = if pin.as_deref() == Some(cands[pick].agent_id.as_str()) { "pinned agent" } else { "best" };
         why = format!("{kind} {} busy -> chose {} ({}); p_accept {}", cands[pick].agent_id, cands[nxt].agent_id, ordinal(pos + 1), db::py_float_repr(cands[nxt].p_accept));
-        (pick, exploration, tie_note) = (nxt, false, "");
+        (pick, exploration) = (nxt, false);
+        tie_note.clear();
         fell_back = true;
     }
     if let (Some(cw), None) = (pol.get("cost_weight").filter(|v| !v.is_null()), &pin) {
@@ -908,7 +909,7 @@ fn route_inner(conn: &Connection, pt: &PriorTable, task_id: &str, fp: &Value, ca
     if cands[pick].local {
         why += "; warm on this project";
     }
-    why += tie_note;
+    why += &tie_note;
     why += &format!("; {} isolation; {} eligible", cands[pick].isolation, cands.len());
     if !excluded.is_empty() {
         why += &format!(", {} excluded", excluded.len());
