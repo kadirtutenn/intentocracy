@@ -3,6 +3,7 @@ import os
 import plistlib
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 LABEL = "com.intentocracy.daemon"
@@ -32,8 +33,14 @@ def install(home: Path) -> str:
     PLIST.write_bytes(plistlib.dumps(plist(home)))
     domain = f"gui/{os.getuid()}"
     subprocess.run(["launchctl", "bootout", f"{domain}/{LABEL}"], capture_output=True)
-    out = subprocess.run(["launchctl", "bootstrap", domain, str(PLIST)], capture_output=True, text=True)
-    return out.stderr.strip() or f"installed {PLIST}"
+    # bootout returns before the old job is gone, so an immediate bootstrap can fail with "5: Input/output error"
+    for _ in range(5):
+        out = subprocess.run(["launchctl", "bootstrap", domain, str(PLIST)], capture_output=True, text=True)
+        if out.returncode == 0:
+            return f"installed {PLIST}"
+        time.sleep(1)
+    # exit non-zero so an installer (hilren) sees the failure instead of a silent success
+    raise SystemExit(f"launchctl bootstrap failed ({out.returncode}): {out.stderr.strip()}")
 
 
 def uninstall() -> str:
