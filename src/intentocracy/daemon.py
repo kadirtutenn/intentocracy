@@ -1120,7 +1120,7 @@ class Handler(BaseHTTPRequestHandler):
                         obj = session.start(conn, pl.settings, q.get("project"), ollaya=pl.ollaya)
                     case ["night"]:
                         obj = {"idle_reason": pl.night.idle_reason(),
-                               "enabled": db.get_config(conn, "night.enabled", True), "last": pl.night.last,
+                               "enabled": db.get_config(conn, "night.enabled", False), "last": pl.night.last,
                                "queue": conn.execute("SELECT count(*) FROM night_replay_queue WHERE status='queued'").fetchone()[0],
                                "budgets": night.budget_usage(conn),
                                "recent_jobs": [{"ts": e[0], **db.loads(e[1])} for e in conn.execute(
@@ -1215,6 +1215,8 @@ class Handler(BaseHTTPRequestHandler):
                         if not body.get("text"):
                             raise ValueError("text is required")
                         body = ingress.prepare(conn, pl.settings.home, body)
+                        if "allow_write" not in body and not body.get("read_only") and ingress.granted_write(conn, body.get("follow_up_of")):
+                            body["allow_write"] = True   # continuing work a human already let write
                         if body.get("duplicate"):   # idempotent resend: the first mission, no second job
                             obj = {"intent_id": body["intent_id"], "mission_id": body["mission_id"], "duplicate": True}
                         else:
@@ -1384,7 +1386,7 @@ def serve(settings: Settings, plane: ControlPlane | None = None, block: bool = T
         threading.Thread(target=titles.loop, args=(plane,), daemon=True, name="titler").start()
         threading.Thread(target=sysrouter.loop, args=(plane,), daemon=True, name="system-router").start()
     conn0 = plane.conn()
-    if db.get_config(conn0, "night.enabled", True):
+    if db.get_config(conn0, "night.enabled", False):
         threading.Thread(target=plane.night.loop, daemon=True, name="night-ministry").start()
     conn0.close()
     conn = plane.conn()

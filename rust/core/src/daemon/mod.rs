@@ -970,7 +970,7 @@ pub fn serve(settings: &Settings, plane: Option<Arc<Plane>>, block: bool) -> Res
         spawn("titler", Box::new(move || c.titles_loop()));
     }
     let conn = plane.conn()?;
-    if db::get_config(&conn, "night.enabled")?.is_none_or(|v| truthy(&v)) {
+    if db::get_config(&conn, "night.enabled")?.is_some_and(|v| truthy(&v)) { // opt-in, like Python
         let p = plane.clone();
         spawn("night-ministry", Box::new(move || p.night_loop()));
     }
