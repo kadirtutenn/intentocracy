@@ -6,7 +6,7 @@ import pytest
 from intentocracy import db, orchestrator, swarm
 from intentocracy.ollaya import OllayaClient
 from tests.helpers import agent, git_repo, verified_run
-from tests.test_night import _routed_run
+from tests.test_improve import _routed_run
 
 
 def branch_runner(results: dict, tokens=1000):

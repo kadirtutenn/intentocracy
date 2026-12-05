@@ -13,7 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import __version__, archmap, autocompact, uiapi, lanes as lanesmod, titles, verify, backfill, breakers, champions, improve, night, security, session, classify, db, memory, orchestrator, registry, router, skills, states, workspace, taskgraph, ingress, feed, priors, dbview, agentalerts, agentusage, keys, sysrouter
+from . import __version__, archmap, autocompact, uiapi, lanes as lanesmod, titles, verify, backfill, breakers, champions, improve, maintenance, security, session, classify, db, memory, orchestrator, registry, router, skills, states, workspace, taskgraph, ingress, feed, priors, dbview, agentalerts, agentusage, keys, sysrouter
 from .config import Settings
 from .ollaya import OllayaClient
 
@@ -240,8 +240,6 @@ class ControlPlane:
         self.backpressure_poll_s = 5.0
         self.heartbeat_s = 15.0
         self.cancel_reason: dict[str, str] = {}
-        from .night import NightMinistry
-        self.night = NightMinistry(self, run=run or subprocess.run)
         conn = self.conn()
         self.recovered = recover(conn, settings)
         self.max_concurrent(conn)
@@ -1118,13 +1116,6 @@ class Handler(BaseHTTPRequestHandler):
                         obj = [dict(r) for r in conn.execute("SELECT * FROM permissions ORDER BY created_at DESC LIMIT 100")]
                     case ["session"]:
                         obj = session.start(conn, pl.settings, q.get("project"), ollaya=pl.ollaya)
-                    case ["night"]:
-                        obj = {"idle_reason": pl.night.idle_reason(),
-                               "enabled": db.get_config(conn, "night.enabled", False), "last": pl.night.last,
-                               "queue": conn.execute("SELECT count(*) FROM night_replay_queue WHERE status='queued'").fetchone()[0],
-                               "budgets": night.budget_usage(conn),
-                               "recent_jobs": [{"ts": e[0], **db.loads(e[1])} for e in conn.execute(
-                                   "SELECT ts, payload FROM events WHERE kind='night.job' ORDER BY ts DESC LIMIT 10")]}
                     case ["router", "categories"]:
                         from . import routerpolicy
                         obj = routerpolicy.categories(conn)
@@ -1133,7 +1124,7 @@ class Handler(BaseHTTPRequestHandler):
                         obj = routerpolicy.overview(conn)
                     case ["policy"]:
                         obj = {"router": router.policy(conn), "router_version": router.POLICY_VERSION,
-                               "night": night.budget_usage(conn), "calibration": classify.calibration(conn)}
+                               "calibration": classify.calibration(conn)}
                     case ["economics", "shadow"]:
                         from . import economics
                         obj = economics.shadow_report(conn)
@@ -1306,11 +1297,6 @@ class Handler(BaseHTTPRequestHandler):
                             obj = pl.set_concurrency(conn, body)
                         except ValueError as e:
                             code, obj = 400, {"error": str(e)}
-                    case ["night", "tick"]:
-                        obj = pl.night.tick(conn) or {"idle_reason": pl.night.idle_reason()}
-                    case ["night", ("enable" | "disable") as onoff]:
-                        db.set_config(conn, "night.enabled", onoff == "enable", reason="set by the Sovereign")
-                        obj = {"night.enabled": onoff == "enable", "note": "takes effect at next daemon start"}
                     case ["pause"]:
                         pl.paused.set()
                         obj = {"paused": True}
@@ -1385,10 +1371,7 @@ def serve(settings: Settings, plane: ControlPlane | None = None, block: bool = T
         threading.Thread(target=priors.loop, args=(plane,), daemon=True, name="priors-refresh").start()
         threading.Thread(target=titles.loop, args=(plane,), daemon=True, name="titler").start()
         threading.Thread(target=sysrouter.loop, args=(plane,), daemon=True, name="system-router").start()
-    conn0 = plane.conn()
-    if db.get_config(conn0, "night.enabled", False):
-        threading.Thread(target=plane.night.loop, daemon=True, name="night-ministry").start()
-    conn0.close()
+        threading.Thread(target=maintenance.loop, args=(plane,), daemon=True, name="maintenance").start()
     conn = plane.conn()
     db.record_event(conn, "daemon.start", {"host": settings.host, "port": settings.port, "recovered": plane.recovered})
     conn.close()

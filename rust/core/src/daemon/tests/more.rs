@@ -772,21 +772,6 @@ mod http_suites {
         assert_eq!(by_mode["shadow"], json!({"known": 70, "estimated_unknown": 0, "unknown_runs": 0, "total": 70}));
         assert!(by_mode["replay"]["total"] == 0 && by_mode["verification"]["total"] == 0);
     }
-
-    // test_night: the plane's side
-    #[test]
-    fn foreground_preempts_night() {
-        let w = plane1();
-        w.plane.set_current(Some("job_x"));
-        assert!(w.plane.night_tick(&w.conn).unwrap().is_none());
-        w.plane.set_current(None);
-        w.plane.paused.store(true, Ordering::SeqCst);
-        assert!(w.plane.night_tick(&w.conn).unwrap().is_none());
-        assert_eq!(w.post("/night/tick", json!({})), json!({"idle_reason": "paused"}));
-        w.plane.paused.store(false, Ordering::SeqCst);
-        assert_eq!(w.post("/night/disable", json!({}))["night.enabled"], false);
-        assert_eq!(w.get("/night")["enabled"], false);
-    }
 }
 
 // ---------------------------------------------------------------------------------------------------- failure injection
@@ -1144,12 +1129,12 @@ mod probes {
             ("/graph/mark", json!({"key": "a", "state": "RUNNING"})), ("/graph/mark", json!({"key": "zz", "state": "DONE"})), ("/graph/next", json!({"n": 1})), ("/graph", json!({"action": "next"})),
             ("/permissions/grant", json!({"subject": "*", "capability": "network", "ttl_hours": null})), ("/permissions/grant", json!({"subject": "*", "capability": "bogus"})), ("/permissions/grant", json!({})),
             ("/missions/mis_03/ack", json!({})), ("/missions/mis_00/ack", json!({})), ("/missions/ghost/cancel", json!({})), ("/missions/mis_02/cancel", json!({})),
-            ("/agents/claude:default@haiku/unfiltered", json!({"on": true})), ("/night/disable", json!({})), ("/night/enable", json!({})), ("/pause", json!({})), ("/resume", json!({})),
+            ("/agents/claude:default@haiku/unfiltered", json!({"on": true})), ("/pause", json!({})), ("/resume", json!({})),
             ("/agent-alerts/none/ack", json!({"action": "dismiss"})), ("/projects", json!({})), ("/projects", json!({"path": "/nonexistent/x"})), ("/memory/reindex", json!({})),
             ("/runs/run_01/verdict", json!({"accepted": false, "reason": "bad", "failure_type": "MODEL"})), ("/nope", json!({})),
         ];
         let after = ["/router/overview", "/policy", "/plane/concurrency", "/graph", "/graph/next", "/permissions", "/approvals", "/agents", "/missions?origin=all&limit=500",
-                     "/night", "/health", "/runs/run_01/audit", "/missions/mis_01", "/events?limit=500"];
+                     "/health", "/runs/run_01/audit", "/missions/mis_01", "/events?limit=500"];
         let post = |port: u16, tok: &str, path: &str, body: &Value| raw(port, "POST", path, &[("Content-Type", "application/json"), (TOKEN_HEADER, tok)], body.to_string().as_bytes());
         let mut compare = |label: String, (pc, pb): (u16, String), (rc, rb): (u16, String)| {
             let (mut pv, mut rv): (Value, Value) = (serde_json::from_str(&pb).unwrap_or(Value::Null), serde_json::from_str(&rb).unwrap_or(Value::Null));
