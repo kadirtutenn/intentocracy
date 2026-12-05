@@ -1,6 +1,7 @@
 //! Intentocracy Core, Rust port. Python reference: src/intentocracy/.
 // Python-parity signatures (kwargs become positional) and nested JSON-ish types are deliberate.
 #![allow(clippy::too_many_arguments, clippy::type_complexity)]
+pub mod acceptrouter;
 pub mod adapters;
 pub mod agentalerts;
 pub mod agentrouter;

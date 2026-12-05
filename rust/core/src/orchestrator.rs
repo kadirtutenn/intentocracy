@@ -21,7 +21,7 @@ use crate::router::{self, PriorTable, RouteOpts};
 use crate::util::{char_slice, py_repr, py_repr_list, py_str, query_map};
 use crate::verify::{self, EvalOpts};
 use crate::workspace::{self, Project};
-use crate::{autocompact, breakers, champions, context, ctxtel, drift, gates, ingress, intent as intents, manager, ollaya, outadmit,
+use crate::{acceptrouter, autocompact, breakers, champions, context, ctxtel, drift, gates, ingress, intent as intents, manager, ollaya, outadmit,
             registry, reviewer, routerpolicy, security, skills as skillmod, states, swarm, workflows};
 use regex::Regex;
 use rusqlite::{params, Connection};
@@ -721,7 +721,24 @@ fn run_once(conn: &Connection, env: &Env, text: &str, project_path: Option<&str>
         }
     }
     let mut source: Option<String> = source.map(String::from);
-    if accepted.is_none() && failure.is_none() && (fp.risk == "medium" || answer_gate) {
+    // who may accept what the evidence left open (or only self-reported): shadow records, enforce routes. Never consulted
+    // for deterministic or grounded acceptance, and an auto-accept here records no merit vote (no self-reward loop).
+    let ar = if failure.is_none() && gates::ROUTABLE_ACCEPTANCE_RISKS.contains(&fp.risk.as_str())
+        && (accepted.is_none() || source.as_deref() == Some("self_report")) {
+        let mut r = crate::pyrandom::PyRandom::seeded(&db::new_id("rnd"));
+        Some(acceptrouter::decide(conn, env.pt, &acceptrouter::Decide { agent_id: agent["agent_id"].as_str().unwrap_or(""), fp: &fpd, limit_pressure: 0.0,
+                                                                         run_id: Some(&run_id), intent_id: Some(&intent_id) }, &mut || r.random())?)
+    } else {
+        None
+    };
+    let route_to: Option<String> = ar.as_ref().filter(|a| a["mode"] == "enforce").and_then(|a| a["action"].as_str()).map(String::from);
+    match route_to.as_deref() {
+        Some("auto") => (accepted, source) = (Some(true), Some("acceptance_router".into())),
+        Some(_) => (accepted, source) = (None, None),
+        None => {}
+    }
+    if accepted.is_none() && failure.is_none() && route_to.as_deref() != Some("human")
+        && (fp.risk == "medium" || answer_gate || route_to.as_deref() == Some("reviewer")) {
         // bounded escalation before any Sovereign gate
         let (a, s, f, u) = escalate(conn, env, &agent, &agents, &proj, &intent, text, &fpd, &mission_id, &task_id, &run_id,
                                     worker_return.as_ref(), &workdir, &changed, verification == "passed")?;
@@ -828,7 +845,8 @@ fn run_once(conn: &Connection, env: &Env, text: &str, project_path: Option<&str>
         out.state = "FAILED".into();
     } else {
         out.state = "VERIFYING".into();
-        out.message = format!("awaiting the Sovereign's verdict: {} {}",
+        out.message = format!("{}awaiting the Sovereign's verdict: {} {}",
+            if route_to.is_some() && ar.as_ref().is_some_and(|a| a["audit"] == true) { "random acceptance audit: " } else { "" },
             if verification == "passed" { "deterministic checks passed but the worker reported PARTIAL, and" } else { "no deterministic check exists and" },
             if fp.risk == "medium" { "independent verification could not resolve it".to_string() } else { format!("{}-risk work cannot be accepted on model evidence", fp.risk) });
         gates::raise_gate(conn, &mission_id, "acceptance_authority", &out.message, json!({"run_id": run_id}).as_object())?;
