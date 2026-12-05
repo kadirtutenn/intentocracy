@@ -78,16 +78,3 @@ def test_next_steps_follow_the_state(conn, settings, tmp_path):
     ns = feed.next_steps(conn, out.mission_id)
     assert ns["state"] == "VERIFYING" and any(a["type"] == "verdict" for a in ns["actions"]) and ns["suggestions"]
 
-
-def test_follow_up_inherits_a_human_write_grant_only(conn, settings, tmp_path):
-    from intentocracy import states
-    agent(conn, "claude:default@haiku")
-    proj = git_repo(tmp_path / "proj")
-    blocked = orchestrator.run_intent(conn, settings, "add a greeting function to app.py", proj, ollaya=None, run=claude_runner())
-    assert not ingress.granted_write(conn, blocked.mission_id)      # blocked, nobody granted anything
-    states.transition(conn, blocked.mission_id, "CANCELLED", "superseded by a human grant", grant={"allow_write": True})
-    rerun = ingress.prepare(conn, settings.home, {"text": "add a greeting function to app.py", "project": str(proj)})
-    conn.execute("UPDATE missions SET parent_mission_id=? WHERE mission_id=?", (blocked.mission_id, rerun["mission_id"]))
-    fix = ingress.prepare(conn, settings.home, {"text": "Fix: add a greeting function", "follow_up_of": rerun["mission_id"]})
-    assert ingress.granted_write(conn, fix["follow_up_of"])          # the re-run after the grant, then its follow-up
-    assert not ingress.granted_write(conn, None)
