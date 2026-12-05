@@ -14,7 +14,6 @@ use crate::config::Settings;
 use crate::error::{Error, Result};
 use crate::lanes::Lanes;
 use crate::memory::{embedder_from, Embedder};
-use crate::night::{NightMinistry, NightPlane};
 use crate::plane::PlaneClient;
 use crate::ollaya::OllayaClient;
 use crate::orchestrator::{run_intent, Env, Opts, SyncRunner};
@@ -244,8 +243,6 @@ pub struct Plane {
     cv: Condvar,
     stop_lock: Mutex<()>,
     stop_cv: Condvar,
-    night: Mutex<NightMinistry>,
-    night_last: Mutex<Option<Value>>,
     pt: Mutex<Option<(Option<SystemTime>, Arc<PriorTable>)>>,
     worker_started: AtomicBool,
     max_concurrent_cached: AtomicI64,
@@ -268,7 +265,7 @@ impl Plane {
             token, ollaya, embedder, lanes: Lanes::new(), runner: Arc::default(), paused: AtomicBool::new(false), stopping: AtomicBool::new(false),
             recovered, backfill, heartbeat_s: Mutex::new(15.0), backpressure_poll_s: Mutex::new(5.0),
             backpressure: Mutex::new(Arc::new(breakers::backpressure)), run_override: Mutex::new(run), st: Mutex::default(), cv: Condvar::new(),
-            stop_lock: Mutex::new(()), stop_cv: Condvar::new(), night: Mutex::new(NightMinistry::new(60.0)), night_last: Mutex::new(None),
+            stop_lock: Mutex::new(()), stop_cv: Condvar::new(),
             max_concurrent_cached: AtomicI64::new(MAX_CONCURRENT_DEFAULT), settings,
         };
         plane.max_concurrent(&conn)?;
@@ -843,69 +840,18 @@ impl Plane {
         titles::run_loop(&wait, &paused, &open, &batch);
     }
 
-    fn night_loop(self: Arc<Self>) {
-        let interval = self.night.lock().unwrap_or_else(|e| e.into_inner()).interval_s;
-        while !self.wait_stop(Duration::from_secs_f64(interval)) {
+    /// Hourly upkeep: first pass a minute after start. A failed pass is an event, never a crash.
+    fn maintenance_loop(self: Arc<Self>) {
+        let mut delay = 60;
+        while !self.wait_stop(Duration::from_secs(delay)) {
+            delay = 3600;
             let Ok(conn) = self.conn() else { continue };
-            if let Err(e) = self.night_tick(&conn) {
-                let _ = db::record_event(&conn, "night.error", Some(&json!({"error": err_text(&e)})), &Default::default(), true);
-            }
+            let (kind, payload) = match crate::maintenance::run(&conn, self.embedder.as_deref()) {
+                Ok(v) => ("maintenance.run", v),
+                Err(e) => ("maintenance.error", json!({"error": err_text(&e)})),
+            };
+            let _ = db::record_event(&conn, kind, Some(&payload), &Default::default(), true);
         }
-    }
-
-    pub fn night_view(&self) -> NightView<'_> {
-        NightView { plane: self, pt: self.pt(), runner: self.runner_for("night") }
-    }
-
-    pub fn night_idle_reason(&self) -> Option<String> {
-        NightMinistry::default().idle_reason(&self.night_view())
-    }
-
-    pub fn night_last(&self) -> Option<Value> {
-        self.night_last.lock().unwrap_or_else(|e| e.into_inner()).clone()
-    }
-
-    pub fn night_tick(&self, conn: &Connection) -> Result<Option<Value>> {
-        let view = self.night_view();
-        let out = self.night.lock().unwrap_or_else(|e| e.into_inner()).tick(&view, conn)?;
-        if let Some(o) = out.as_ref().and_then(|o| o.get("job")).map(|_| out.clone()) {
-            *self.night_last.lock().unwrap_or_else(|e| e.into_inner()) = o;
-        }
-        Ok(out)
-    }
-}
-
-/// What the night ministry needs from the plane (`self.plane` in Python).
-pub struct NightView<'a> {
-    plane: &'a Plane,
-    pt: Arc<PriorTable>,
-    runner: Arc<SyncRunner<'static>>,
-}
-
-impl NightPlane for NightView<'_> {
-    fn busy(&self) -> bool {
-        self.plane.busy()
-    }
-    fn paused(&self) -> bool {
-        self.plane.paused.load(Ordering::SeqCst)
-    }
-    fn backpressure(&self) -> Option<String> {
-        self.plane.backpressure()
-    }
-    fn settings(&self) -> &Settings {
-        &self.plane.settings
-    }
-    fn embedder(&self) -> Option<&dyn Embedder> {
-        self.plane.embedder.as_deref()
-    }
-    fn lanes(&self) -> &Lanes {
-        &self.plane.lanes
-    }
-    fn prior_table(&self) -> &PriorTable {
-        &self.pt
-    }
-    fn runner(&self) -> Option<&crate::adapters::Runner<'_>> {
-        Some(&*self.runner)
     }
 }
 
@@ -965,16 +911,13 @@ pub fn serve(settings: &Settings, plane: Option<Arc<Plane>>, block: bool) -> Res
     let p = plane.clone();
     spawn("foreground-worker", Box::new(move || p.worker()));
     if !plane.has_run_override() { // an injected runner means a test harness: never touch real runtimes
-        let (a, b, c) = (plane.clone(), plane.clone(), plane.clone());
+        let (a, b, c, d) = (plane.clone(), plane.clone(), plane.clone(), plane.clone());
         spawn("discovery", Box::new(move || a.discovery_loop()));
         spawn("priors-refresh", Box::new(move || b.priors_loop()));
         spawn("titler", Box::new(move || c.titles_loop()));
+        spawn("maintenance", Box::new(move || d.maintenance_loop()));
     }
     let conn = plane.conn()?;
-    if db::get_config(&conn, "night.enabled")?.is_some_and(|v| truthy(&v)) { // opt-in, like Python
-        let p = plane.clone();
-        spawn("night-ministry", Box::new(move || p.night_loop()));
-    }
     db::record_event(&conn, "daemon.start", Some(&json!({"host": settings.host, "port": settings.port, "recovered": plane.recovered})), &Default::default(), true)?;
     if block {
         while !plane.is_stopping() {
