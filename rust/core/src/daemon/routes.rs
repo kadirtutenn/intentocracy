@@ -291,7 +291,7 @@ fn get(pl: &Arc<Plane>, conn: &Connection, parts: &[&str], q: &Q) -> Result<(u16
         ["permissions"] => rows(conn, "SELECT * FROM permissions ORDER BY created_at DESC LIMIT 100").map(|v| (200, v)),
         ["session"] => ok(registry::Ctx::with_system(|ctx| session::start(conn, s, qs("project"), Some(&pl.ollaya), None, false, ctx, None))?),
         ["night"] => ok(json!({
-            "idle_reason": pl.night_idle_reason(), "enabled": db::get_config(conn, "night.enabled")?.unwrap_or(json!(true)), "last": pl.night_last(),
+            "idle_reason": pl.night_idle_reason(), "enabled": db::get_config(conn, "night.enabled")?.unwrap_or(json!(false)), "last": pl.night_last(),
             "queue": conn.query_row("SELECT count(*) FROM night_replay_queue WHERE status='queued'", [], |r| r.get::<_, i64>(0))?,
             "budgets": night::budget_usage(conn)?,
             "recent_jobs": query_maps(conn, "SELECT ts, payload FROM events WHERE kind='night.job' ORDER BY ts DESC LIMIT 10", [])?.iter().map(|e| {
@@ -405,7 +405,10 @@ fn post(pl: &Arc<Plane>, conn: &Connection, parts: &[&str], body: &Value) -> Res
             if !flag("text") {
                 return Err(Error::Value("text is required".into()));
             }
-            let b = ingress::prepare(conn, &s.home, body)?;
+            let mut b = ingress::prepare(conn, &s.home, body)?;
+            if b.get("allow_write").is_none() && !flag_of(&b, "read_only") && ingress::granted_write(conn, b["follow_up_of"].as_str())? {
+                b["allow_write"] = json!(true); // continuing work a human already let write
+            }
             if flag_of(&b, "duplicate") { // idempotent resend: the first mission, no second job
                 return ok(json!({"intent_id": b["intent_id"], "mission_id": b["mission_id"], "duplicate": true}));
             }

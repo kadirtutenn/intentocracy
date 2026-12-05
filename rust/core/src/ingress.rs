@@ -12,7 +12,7 @@ use crate::memory::store_artifact;
 use crate::security::{redact, truthy};
 use crate::util::{char_slice, py_repr_list, py_str};
 use regex::Regex;
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
@@ -169,6 +169,22 @@ pub fn accept(conn: &Connection, body: &Value) -> Result<()> {
                          &EventRefs { intent_id: body["intent_id"].as_str(), mission_id: body["mission_id"].as_str(), ..Default::default() })?;
         Ok(())
     })
+}
+
+/// True when a human granted write to this mission or an earlier one it continues (follow-up or re-run after a
+/// grant). Read from the grant records, never from any text: a follow-up of approved work is not asked again.
+pub fn granted_write(conn: &Connection, mission_id: Option<&str>) -> Result<bool> {
+    let mut m = mission_id.filter(|m| !m.is_empty()).map(String::from);
+    for _ in 0..10 { // bounded: a cycle in the links never spins
+        let Some(id) = m else { return Ok(false) };
+        if conn.prepare_cached("SELECT 1 FROM events WHERE mission_id=? AND kind='mission.transition'
+                                AND json_extract(payload, '$.grant.allow_write')")?.exists([&id])? {
+            return Ok(true);
+        }
+        m = conn.prepare_cached("SELECT coalesce(parent_mission_id, follow_up_of) FROM missions WHERE mission_id=?")?
+            .query_row([&id], |r| r.get::<_, Option<String>>(0)).optional()?.flatten();
+    }
+    Ok(false)
 }
 
 pub type FirstFn<'a> = dyn Fn(&Connection, &str) -> Result<Option<(String, String)>> + 'a;
@@ -429,6 +445,25 @@ mod tests {
         let s = ctx[0]["text"].as_str().unwrap();
         assert!(ctx[0]["type"] == "followup" && s.contains("(state BLOCKED") && s.contains("Earlier request: add a greeting function"));
         assert!(matches!(prepare(&c, &h.0, &json!({"text": "x", "follow_up_of": "mis_none"})), Err(Error::Value(m)) if m == "follow_up_of: unknown mission mis_none"));
+    }
+
+    #[test]
+    fn follow_up_inherits_a_human_write_grant_only() {
+        let c = mem();
+        let h = home();
+        let blocked = prepare(&c, &h.0, &json!({"text": "add a greeting function to app.py"})).unwrap();
+        let bm = blocked["mission_id"].as_str().unwrap();
+        c.execute("UPDATE missions SET state='BLOCKED' WHERE mission_id=?", [bm]).unwrap();
+        assert!(!granted_write(&c, Some(bm)).unwrap()); // blocked, nobody granted anything
+        let grant = json!({"grant": {"allow_write": true}});
+        crate::states::transition(&c, bm, "CANCELLED", "superseded by a human grant", grant.as_object()).unwrap();
+        let rerun = prepare(&c, &h.0, &json!({"text": "add a greeting function to app.py"})).unwrap();
+        c.execute("UPDATE missions SET parent_mission_id=? WHERE mission_id=?", [bm, rerun["mission_id"].as_str().unwrap()]).unwrap();
+        let fix = prepare(&c, &h.0, &json!({"text": "Fix: add a greeting function", "follow_up_of": rerun["mission_id"]})).unwrap();
+        assert!(granted_write(&c, fix["follow_up_of"].as_str()).unwrap()); // the re-run after the grant, then its follow-up
+        assert!(!granted_write(&c, None).unwrap());
+        let other = prepare(&c, &h.0, &json!({"text": "explain app.py"})).unwrap();
+        assert!(!granted_write(&c, other["mission_id"].as_str()).unwrap()); // an unrelated mission inherits nothing
     }
 
     #[test]
