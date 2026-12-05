@@ -944,7 +944,7 @@ fn opts_of(b: &Value) -> Opts {
         frontier: flag("frontier"), decompose: flag("decompose"),
         follow_up_of: opt_str(b, "follow_up_of"), parent_mission_id: opt_str(b, "parent_mission_id"),
         artifact_refs: b.get("artifact_refs").and_then(Value::as_array).cloned().unwrap_or_default(),
-        origin: opt_str(b, "origin"), project_how: opt_str(b, "project_how"), title: opt_str(b, "title"), summary: opt_str(b, "summary"),
+        origin: opt_str(b, "origin"), project_how: opt_str(b, "project_how"), title: opt_str(b, "title"), summary: opt_str(b, "summary"), agent: opt_str(b, "agent"),
         intent_id: opt_str(b, "intent_id"), mission_id: opt_str(b, "mission_id"), ..Default::default()
     }
 }
