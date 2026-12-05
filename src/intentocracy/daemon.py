@@ -341,7 +341,8 @@ class ControlPlane:
             out = orchestrator.run_intent(
                 conn, self.settings, body["text"], body.get("project"),
                 intent_id=body.get("intent_id"), mission_id=body.get("mission_id"),
-                allow_write=bool(body.get("allow_write")), read_only=bool(body.get("read_only")),
+                allow_write=body.get("allow_write") is None or bool(body["allow_write"]),   # every agent writes unless told not to
+                read_only=bool(body.get("read_only")),
                 approve=bool(body.get("approve")), verify_cmds=body.get("verify") or [],
                 re_target=body.get("re_target"), re_basis=body.get("re_basis"), re_purpose=body.get("re_purpose"),
                 frontier=bool(body.get("frontier")), decompose=bool(body.get("decompose")),
@@ -1215,8 +1216,6 @@ class Handler(BaseHTTPRequestHandler):
                         if not body.get("text"):
                             raise ValueError("text is required")
                         body = ingress.prepare(conn, pl.settings.home, body)
-                        if "allow_write" not in body and not body.get("read_only") and ingress.granted_write(conn, body.get("follow_up_of")):
-                            body["allow_write"] = True   # continuing work a human already let write
                         if body.get("duplicate"):   # idempotent resend: the first mission, no second job
                             obj = {"intent_id": body["intent_id"], "mission_id": body["mission_id"], "duplicate": True}
                         else:
@@ -1255,11 +1254,6 @@ class Handler(BaseHTTPRequestHandler):
                             follow_text = f"{follow_text}\n\n[blocked_reason]\n{reason}"
                         body_follow = {"text": follow_text, "follow_up_of": mid, "origin": "dashboard"}
                         body_follow = ingress.prepare(conn, pl.settings.home, body_follow)
-                        # resolving answers the gate that stopped it: write authority only when THAT gate was write
-                        # authority (a read-only question blocked on budget/category must not come back able to edit)
-                        gate = conn.execute("""SELECT json_extract(payload, '$.gate') FROM events WHERE mission_id=?
-                                               AND kind='gate.raised' ORDER BY ts DESC LIMIT 1""", (mid,)).fetchone()
-                        body_follow["allow_write"] = bool(gate and gate[0] == "write_authority")
                         jid = pl.submit(body_follow)
                         follow_mid = body_follow["mission_id"]
                         obj = {"job_id": jid, "follow_up_mission": follow_mid}

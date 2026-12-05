@@ -91,18 +91,6 @@ def accept(conn, body: dict) -> None:
     db.record_event(conn, "intent.accepted", {"origin": body["origin"]}, intent_id=body["intent_id"], mission_id=body["mission_id"])
 
 
-def granted_write(conn, mission_id: str | None, depth: int = 10) -> bool:
-    """True when a human granted write to this mission or an earlier one it continues (follow-up or re-run after a
-    grant). Read from the grant records, never from any text: a follow-up of approved work is not asked again."""
-    while mission_id and depth > 0:
-        if conn.execute("""SELECT 1 FROM events WHERE mission_id=? AND kind='mission.transition'
-                           AND json_extract(payload, '$.grant.allow_write')""", (mission_id,)).fetchone():
-            return True
-        row = conn.execute("SELECT coalesce(parent_mission_id, follow_up_of) FROM missions WHERE mission_id=?", (mission_id,)).fetchone()
-        mission_id, depth = row and row[0], depth - 1
-    return False
-
-
 def prepare(conn, home: Path, body: dict) -> dict:
     """Validate and normalize a submission BEFORE it is queued (errors are the caller's, not a dangling job). A follow-up
     inherits the parent's project when none is given; attachments become ArtifactRefs. Authority flags are untouched."""

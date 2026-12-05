@@ -405,10 +405,7 @@ fn post(pl: &Arc<Plane>, conn: &Connection, parts: &[&str], body: &Value) -> Res
             if !flag("text") {
                 return Err(Error::Value("text is required".into()));
             }
-            let mut b = ingress::prepare(conn, &s.home, body)?;
-            if b.get("allow_write").is_none() && !flag_of(&b, "read_only") && ingress::granted_write(conn, b["follow_up_of"].as_str())? {
-                b["allow_write"] = json!(true); // continuing work a human already let write
-            }
+            let b = ingress::prepare(conn, &s.home, body)?;
             if flag_of(&b, "duplicate") { // idempotent resend: the first mission, no second job
                 return ok(json!({"intent_id": b["intent_id"], "mission_id": b["mission_id"], "duplicate": true}));
             }
@@ -563,9 +560,7 @@ fn resolve(pl: &Arc<Plane>, conn: &Connection, mid: &str) -> Result<(u16, Value)
     if let Some(r) = reason {
         follow = format!("{follow}\n\n[blocked_reason]\n{}", py_str(&r));
     }
-    let mut b = ingress::prepare(conn, &pl.settings.home, &json!({"text": follow, "follow_up_of": mid, "origin": "dashboard"}))?;
-    let gate = query_maps(conn, "SELECT json_extract(payload, '$.gate') AS gate FROM events WHERE mission_id=? AND kind='gate.raised' ORDER BY ts DESC LIMIT 1", [mid])?;
-    b["allow_write"] = json!(gate.first().is_some_and(|g| g["gate"] == "write_authority"));
+    let b = ingress::prepare(conn, &pl.settings.home, &json!({"text": follow, "follow_up_of": mid, "origin": "dashboard"}))?;
     let follow_mid = b["mission_id"].clone();
     let jid = pl.submit(b);
     Ok((202, json!({"job_id": jid, "follow_up_mission": follow_mid})))

@@ -230,7 +230,7 @@ mod daemon_tests {
     fn approvals_and_grant() {
         let w = plane1();
         let proj = w.repo("proj");
-        let out = w.intent("fix the bug in app.py", &proj, json!({}));
+        let out = w.intent("fix the bug in app.py", &proj, json!({"allow_write": false}));
         assert_eq!(out["state"], "BLOCKED");
         let ap = w.get("/approvals");
         assert!(ap[0]["mission_id"] == out["mission_id"] && s(&ap[0]["reason"]).contains("--allow-write"), "{ap}");
@@ -411,9 +411,9 @@ mod daemon_tests {
         let body: String = w.conn.query_row("SELECT body FROM mandates WHERE task_id=?", [s(&second["task_id"])], |r| r.get(0)).unwrap();
         let mdt: Value = serde_json::from_str(&body).unwrap();
         assert!(mdt["artifact_refs"].as_array().unwrap().len() == 1 && mdt["inputs"].as_array().unwrap().iter().any(|i| i["type"] == "followup"), "{mdt}");
-        // the parent's mandates are untouched; the follow-up carries no inherited authority
+        // the parent's mandates are untouched; the follow-up writes like every task that does not opt out
         assert_eq!(w.q(&format!("SELECT count(*) FROM mandates WHERE task_id='{}'", s(&first["task_id"]))), before);
-        assert!(!mdt["permissions"].as_array().unwrap().iter().any(|p| p == "filesystem_write"));
+        assert!(mdt["permissions"].as_array().unwrap().iter().any(|p| p == "filesystem_write"));
     }
 
     #[test]
