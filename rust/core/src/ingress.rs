@@ -254,7 +254,8 @@ pub fn prepare_with(conn: &Connection, home: &Path, body: &Value, first_of: &Fir
 }
 
 /// Mandate inputs describing the prior mission and the attached files (bounded; text is inlined, binaries by reference).
-pub fn context(conn: &Connection, follow_up_of: Option<&str>, refs: &[Value]) -> Result<Vec<Value>> {
+/// `request=false`: the mission already IS the earlier request (an inherited goal), so it is not repeated.
+pub fn context(conn: &Connection, follow_up_of: Option<&str>, refs: &[Value], request: bool) -> Result<Vec<Value>> {
     let mut inputs = vec![];
     if let Some(f) = follow_up_of.filter(|f| !f.is_empty()) {
         let row: Option<(String, String, Option<String>, Option<String>)> = conn.prepare_cached(
@@ -270,7 +271,10 @@ pub fn context(conn: &Connection, follow_up_of: Option<&str>, refs: &[Value]) ->
             if let Some(a) = acc.filter(|a| !a.is_empty()) {
                 s.push_str(&format!(", acceptance {a}"));
             }
-            s.push_str(&format!("). Earlier request: {}", char_slice(&req, 0, 500)));
+            s.push_str(").");
+            if request {
+                s.push_str(&format!(" Earlier request: {}", char_slice(&req, 0, 500)));
+            }
             if let Some(r) = result.filter(truthy) {
                 s.push_str(&format!(" Earlier result: {}", char_slice(&py_str(&r), 0, 800)));
             }
@@ -401,7 +405,7 @@ mod tests {
         assert_eq!(again[0]["size"], refs[0]["size"]);
         assert_eq!(again[0]["name"].as_str().unwrap().len(), 12);
         assert!(matches!(attach(&c, &h.0, &[json!({"artifact_id": "nope"})]), Err(Error::Value(m)) if m == "unknown artifact nope"));
-        let inputs = context(&c, None, &refs).unwrap();
+        let inputs = context(&c, None, &refs, true).unwrap();
         let text = inputs[0]["text"].as_str().unwrap();
         assert!(text.contains("hello") && !text.contains("sk-ant-AAAA") && inputs[1]["text"].is_null());
         link_artifacts(&c, "int_1", &refs).unwrap_err(); // int_1 is not an intent: the foreign key refuses it
@@ -425,7 +429,7 @@ mod tests {
         assert_eq!(st, "BLOCKED"); // the parent is never touched
         let fu: String = c.query_row("SELECT follow_up_of FROM missions WHERE mission_id=?", [body["mission_id"].as_str()], |r| r.get(0)).unwrap();
         assert_eq!(fu, first_body["mission_id"].as_str().unwrap());
-        let ctx = context(&c, first_body["mission_id"].as_str(), &[]).unwrap();
+        let ctx = context(&c, first_body["mission_id"].as_str(), &[], true).unwrap();
         let s = ctx[0]["text"].as_str().unwrap();
         assert!(ctx[0]["type"] == "followup" && s.contains("(state BLOCKED") && s.contains("Earlier request: add a greeting function"));
         assert!(matches!(prepare(&c, &h.0, &json!({"text": "x", "follow_up_of": "mis_none"})), Err(Error::Value(m)) if m == "follow_up_of: unknown mission mis_none"));

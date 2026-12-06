@@ -90,12 +90,16 @@ def _run_once(conn, settings: Settings, text: str, project_path, *, allow_write:
                             intent_id=intent_id)
     else:
         fp = classify.classify(conn, text, ollaya, intent_id=intent_id)
+    goal_text, inherited = text, None
+    if follow_up_of and not planned and "rule" not in fp.sources.values() and (inherited := _parent_work(conn, follow_up_of)):
+        # the text names no task of its own ("approved", "continue"): it continues the parent's work, never widens it
+        goal_text, fp = inherited
     re_requested = bool(re_target) or classify._match(RE_PATTERN, text)
     if re_requested:
         fp.bucket, fp.mutates, read_only = "authorized_reverse_engineering", False, True
         fp.sources["bucket"] = "rule"
     fpd = fp.to_dict()
-    intent = intents.create_intent(conn, intent_id, text, fp.risk, project, explicit_checks)
+    intent = intents.create_intent(conn, intent_id, text, fp.risk, project, explicit_checks, goal=goal_text)
 
     t = db.now()
     mission_id, task_id = mission_id or db.new_id("mis"), db.new_id("tsk")
@@ -106,7 +110,8 @@ def _run_once(conn, settings: Settings, text: str, project_path, *, allow_write:
                  (mission_id, intent_id, project["project_id"], "NEW", parent_mission_id, t, t))
     if follow_up_of:  # a new mission linked to the prior one; the prior mission and its mandate are never modified
         conn.execute("UPDATE missions SET follow_up_of=? WHERE mission_id=?", (follow_up_of, mission_id))
-        db.record_event(conn, "intent.follow_up", {"follow_up_of": follow_up_of}, intent_id=intent_id, mission_id=mission_id)
+        db.record_event(conn, "intent.follow_up", {"follow_up_of": follow_up_of, "inherits_goal": bool(inherited)},
+                        intent_id=intent_id, mission_id=mission_id)
     if origin:
         conn.execute("UPDATE intents SET origin=? WHERE intent_id=?", (origin, intent_id))
     if title or summary:  # caller-provided at intake: titler never overwrites it
@@ -230,7 +235,7 @@ def _run_once(conn, settings: Settings, text: str, project_path, *, allow_write:
         ctx["tokens_estimate"] = context._tally(ctx)["tokens_estimate"] + plane.est_tokens(
             shared["text"] + "".join(h["text"] for h in shared.get("handoffs", [])))
     else:
-        ctx = context.compile_context(conn, text=text, project=project, embedder=embedder, ollaya=ollaya, intent_id=intent_id,
+        ctx = context.compile_context(conn, text=goal_text, project=project, embedder=embedder, ollaya=ollaya, intent_id=intent_id,
                                       with_skills=wf is None)
     if wf:
         for sid in wf["skills"]:
@@ -259,7 +264,7 @@ def _run_once(conn, settings: Settings, text: str, project_path, *, allow_write:
                                + ([{"type": "project_state", "text": ctx["project_state"]}] if has_project else [])
                                + [{"type": "skill", **f} for f in ctx["skill_fragments"]]
                                + [{"type": "knowledge", **n} for n in ctx.get("notes", [])]
-                               + ingress.context(conn, follow_up_of, artifact_refs or [])
+                               + ingress.context(conn, follow_up_of, artifact_refs or [], request=not inherited)
                                + ([{"type": "retry", "text": _retry_text(retry_history)}]
                                   if retry_history and retry_history[-1]["failure_type"] not in ("ENVIRONMENT", "TOOL") else [])
                                + autocompact.inputs(conn, parent_mission_id),
@@ -650,6 +655,18 @@ def _already_satisfied(conn, settings, text, project, checks, base_ref, intent_i
                     mission_id=mission_id, intent_id=intent_id)
     out.state = "ARCHIVED"
     return out
+
+
+def _parent_work(conn, mission_id: str) -> tuple[str, classify.Fingerprint] | None:
+    """The goal and fingerprint a follow-up continues: the parent's compiled goal, never its authority."""
+    row = conn.execute("""SELECT i.desired_outcome, t.fingerprint FROM missions m JOIN intents i ON i.intent_id=m.intent_id
+                          JOIN tasks t ON t.mission_id=m.mission_id WHERE m.mission_id=? ORDER BY t.created_at LIMIT 1""",
+                       (mission_id,)).fetchone()
+    if not row or not row[1]:
+        return None
+    f = db.loads(row[1])
+    return row[0], classify.Fingerprint(f["bucket"], f["risk"], f.get("complexity", 1), bool(f.get("mutates")), f.get("needs_repository"),
+                                        f.get("degraded", False), {"all": f"follow_up:{mission_id}"}, f.get("confidence") or {})
 
 
 def run_intent(conn, settings: Settings, text: str, project_path, *, max_attempts: int | None = None, **kw) -> Outcome:
