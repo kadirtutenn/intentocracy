@@ -115,8 +115,12 @@ def agy_models(run) -> list[dict]:
     return [{"id": a, "name": b} for a, _, b in (ln.partition("\t") for ln in (out or "").splitlines()) if b]
 
 
+EFFORT_TIER = {"high": 1, "xhigh": 2}   # reasoning effort multiplies tokens and time: high/xhigh variants cost a tier more
+
+
 def agy_tier(model_id: str) -> int:
-    return 3 if "opus" in model_id else 2 if ("pro" in model_id or "sonnet" in model_id) else 1
+    base = 3 if "opus" in model_id else 2 if ("pro" in model_id or "sonnet" in model_id) else 1
+    return min(3, base + EFFORT_TIER.get(model_id.rsplit("-", 1)[-1], 0))
 
 
 def variants(cli: str, run, env=os.environ, codex_cache: Path = CODEX_CACHE) -> list[tuple[str, str, int]]:

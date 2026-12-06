@@ -31,7 +31,17 @@ def grounded(worker_return: dict | None, workdir) -> tuple[bool, list[str]]:
     return (cited > 0 and not bad), (bad or ([] if cited else ["no file:line references cited"]))
 
 
-def review(conn, settings, *, executor, agents, project, intent, text, fpd, mission_id, task_id, worker_return, workdir,
+def review(conn, settings, **kw) -> dict | None:
+    """One review; when the reviewer itself fails (infrastructure, no verdict), a different eligible one tries once more."""
+    tried: set[str] = set()
+    for attempt in (1, 2):
+        rv = _review_once(conn, settings, tried=tried, **kw)
+        if rv is not None or len(tried) < attempt:   # a verdict, or no reviewer was even run: nothing to retry
+            return rv
+    return None
+
+
+def _review_once(conn, settings, *, tried, executor, agents, project, intent, text, fpd, mission_id, task_id, worker_return, workdir,
            changed, run=subprocess.run, lanes=None) -> dict | None:
     """One independent read-only review by a different eligible agent, routed like any other work. Returns
     {accepted, agent_id, run_id, reason}, or None when no independent reviewer could give a usable verdict."""
@@ -39,6 +49,9 @@ def review(conn, settings, *, executor, agents, project, intent, text, fpd, miss
     # independence: another variant of the executor's own model is not a second opinion; used only if nothing else is
     model = lambda a: a["agent_id"].rsplit("@", 1)[-1]
     cands = [c for c in cands if model(c) != model(executor)] or cands
+    if fpd["risk"] != "high" and fpd.get("complexity", 2) <= 1:   # a check on trivial work must not cost more than the work itself
+        cands = [c for c in cands if (c.get("metadata") or {}).get("tier", 2) <= max((executor.get("metadata") or {}).get("tier", 2), 1)] or cands
+    cands = [c for c in cands if c["agent_id"] not in tried] or ([] if tried else cands)
     if not cands:
         return None
     vfp, vtask = {**fpd, "bucket": "verification"}, db.new_id("tsk")
@@ -47,6 +60,7 @@ def review(conn, settings, *, executor, agents, project, intent, text, fpd, miss
     do = lambda busy: router.route(conn, vtask, vfp, cands, busy=busy, enforce_policy=False)
     decision = lanes.route(conn, cands, do) if lanes else do(set())   # the job's slot moves from executor to reviewer
     reviewer = next(a for a in cands if a["agent_id"] == decision["selected_agent_id"])
+    tried.add(reviewer["agent_id"])
     diff = ""
     if changed:
         diff = workspace._git("diff", "HEAD", cwd=workdir).stdout[:6000]

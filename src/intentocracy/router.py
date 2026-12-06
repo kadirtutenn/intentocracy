@@ -285,13 +285,18 @@ def route(conn, task_id: str, fingerprint: dict, candidates: list[dict], exclude
         if not (locked and pin_id not in busy and any(c["agent_id"] == pin_id for c in cands)):
             raise lanes.SlotWait(f"every leader within {EXPLORE_GAP} p_accept of the best is busy")
     # frontier tier is an escalation path, never an exploration target
-    under = [c for c in near if c["verified_runs"] < MIN_SAMPLES and c["tier"] < FRONTIER_TIER and not c["similar_evidence"]]
+    easy = risk != "high" and fingerprint.get("complexity", 2) <= 1   # trivial work: the cheapest tier does it (risk defaults to medium without Ollaya)
+    cheapest = min(c["tier"] for c in near)
+    under = [c for c in near if c["verified_runs"] < MIN_SAMPLES and c["tier"] < FRONTIER_TIER and not c["similar_evidence"]
+             and (not easy or c["tier"] <= cheapest)]
     proven = [c for c in cands if any(sim_by_agent.get(c["agent_id"], {}).get(r) for r in c["similar_evidence"])]
     scoped = economics.in_scope(fingerprint, conn)   # in scope, exploration is the bounded cheap-tier kind only
     exploration = (risk == "low" and not scoped and bool(under) and not proven
                    and exploration_share(conn, pol["exploration_window"]) < pol["exploration_rate"])
     qualified = [c for c in near if c["p_accept"] >= QUALITY_FLOOR] or near
     w = pol["cost_weight"]
+    if easy and w is None:   # a Sovereign cost_weight already steers the trade-off; without one, take the cheapest tier
+        qualified = [c for c in qualified if c["tier"] <= min(q["tier"] for q in qualified)]
     thompson = bool(db.get_config(conn, "router.thompson", True))   # revocable: off = the router/4 cost-first ranking
     if w is None and thompson and risk == "high":   # high risk never explores: best mean merit, then known cost
         rank = lambda c: (-c["p_accept"], c["expected_cost"] if c["expected_cost"] is not None else float("inf"),

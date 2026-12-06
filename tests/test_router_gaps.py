@@ -307,3 +307,21 @@ def test_unmeasured_candidate_does_not_void_cost_scores():
              {"agent_id": "new", "p_accept": 0.9, "cost": {}}]
     s = economic_scores(cands)
     assert s["new"] is None and s["cheap"] < s["dear"]
+
+
+def test_low_risk_work_never_goes_to_an_upper_tier_while_a_cheap_agent_qualifies(conn):
+    cheap, big = "claude:default@cheapo", "claude:default@bigmodel"
+    c = _cands(conn, [cheap, big])
+    c[0]["metadata"], c[1]["metadata"] = {"tier": 2}, {"tier": 3}
+    for _ in range(10):   # the big model has the better record: merit alone would pick it
+        verified_run(conn, big, "debugging", True)
+        verified_run(conn, cheap, "debugging", True)
+    for i in range(5):
+        assert router.route(conn, task(conn, "debugging")[1], FP, c)["selected_agent_id"] == cheap
+    assert router.route(conn, task(conn, "debugging")[1], {**FP, "risk": "medium"}, c)["selected_agent_id"] == cheap   # complexity 1
+    assert router.route(conn, task(conn, "debugging")[1], {**FP, "complexity": 3}, c)["selected_agent_id"] in (cheap, big)
+
+
+def test_a_negated_verb_does_not_make_a_question_a_change():
+    assert not classify._mutating("Which agents are healthy? Answer only, do not change anything.")
+    assert classify._mutating("fix the bug") and classify._mutating("add tests without touching src")
