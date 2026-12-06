@@ -938,7 +938,8 @@ fn opt_str(b: &Value, k: &str) -> Option<String> {
 fn opts_of(b: &Value) -> Opts {
     let flag = |k: &str| b.get(k).is_some_and(truthy);
     Opts {
-        allow_write: flag("allow_write"), read_only: flag("read_only"), approve: flag("approve"),
+        allow_write: b.get("allow_write").filter(|v| !v.is_null()).is_none_or(truthy), // every agent writes unless told not to
+        read_only: flag("read_only"), approve: flag("approve"),
         verify_cmds: b.get("verify").and_then(Value::as_array).map(|a| a.iter().map(crate::util::py_str).collect()).unwrap_or_default(),
         re_target: opt_str(b, "re_target"), re_basis: opt_str(b, "re_basis"), re_purpose: opt_str(b, "re_purpose"),
         frontier: flag("frontier"), decompose: flag("decompose"),
@@ -970,7 +971,7 @@ pub fn serve(settings: &Settings, plane: Option<Arc<Plane>>, block: bool) -> Res
         spawn("titler", Box::new(move || c.titles_loop()));
     }
     let conn = plane.conn()?;
-    if db::get_config(&conn, "night.enabled")?.is_none_or(|v| truthy(&v)) {
+    if db::get_config(&conn, "night.enabled")?.is_some_and(|v| truthy(&v)) { // opt-in, like Python
         let p = plane.clone();
         spawn("night-ministry", Box::new(move || p.night_loop()));
     }

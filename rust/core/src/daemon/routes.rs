@@ -291,7 +291,7 @@ fn get(pl: &Arc<Plane>, conn: &Connection, parts: &[&str], q: &Q) -> Result<(u16
         ["permissions"] => rows(conn, "SELECT * FROM permissions ORDER BY created_at DESC LIMIT 100").map(|v| (200, v)),
         ["session"] => ok(registry::Ctx::with_system(|ctx| session::start(conn, s, qs("project"), Some(&pl.ollaya), None, false, ctx, None))?),
         ["night"] => ok(json!({
-            "idle_reason": pl.night_idle_reason(), "enabled": db::get_config(conn, "night.enabled")?.unwrap_or(json!(true)), "last": pl.night_last(),
+            "idle_reason": pl.night_idle_reason(), "enabled": db::get_config(conn, "night.enabled")?.unwrap_or(json!(false)), "last": pl.night_last(),
             "queue": conn.query_row("SELECT count(*) FROM night_replay_queue WHERE status='queued'", [], |r| r.get::<_, i64>(0))?,
             "budgets": night::budget_usage(conn)?,
             "recent_jobs": query_maps(conn, "SELECT ts, payload FROM events WHERE kind='night.job' ORDER BY ts DESC LIMIT 10", [])?.iter().map(|e| {
@@ -560,9 +560,7 @@ fn resolve(pl: &Arc<Plane>, conn: &Connection, mid: &str) -> Result<(u16, Value)
     if let Some(r) = reason {
         follow = format!("{follow}\n\n[blocked_reason]\n{}", py_str(&r));
     }
-    let mut b = ingress::prepare(conn, &pl.settings.home, &json!({"text": follow, "follow_up_of": mid, "origin": "dashboard"}))?;
-    let gate = query_maps(conn, "SELECT json_extract(payload, '$.gate') AS gate FROM events WHERE mission_id=? AND kind='gate.raised' ORDER BY ts DESC LIMIT 1", [mid])?;
-    b["allow_write"] = json!(gate.first().is_some_and(|g| g["gate"] == "write_authority"));
+    let b = ingress::prepare(conn, &pl.settings.home, &json!({"text": follow, "follow_up_of": mid, "origin": "dashboard"}))?;
     let follow_mid = b["mission_id"].clone();
     let jid = pl.submit(b);
     Ok((202, json!({"job_id": jid, "follow_up_mission": follow_mid})))

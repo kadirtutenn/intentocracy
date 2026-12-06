@@ -95,7 +95,7 @@ def test_cli_uses_plane(plane, tmp_path, capsys):
 def test_approvals_and_grant(plane, tmp_path):
     s, pl, c = plane
     proj = git_repo(tmp_path / "proj")
-    out = c.post("/intents", {"text": "fix the bug in app.py", "project": str(proj), "wait": True})
+    out = c.post("/intents", {"text": "fix the bug in app.py", "project": str(proj), "allow_write": False, "wait": True})
     assert out["state"] == "BLOCKED"
     ap = c.get("/approvals")
     assert ap[0]["mission_id"] == out["mission_id"] and "--allow-write" in ap[0]["reason"]
@@ -241,9 +241,9 @@ def test_follow_up_with_attachment_reuses_pipeline(plane, tmp_path):
     assert art[1] == "notes.txt" and "ghp_" not in open(art[0]).read()
     mdt = db.loads(conn.execute("SELECT body FROM mandates WHERE task_id=?", (second["task_id"],)).fetchone()[0])
     assert len(mdt["artifact_refs"]) == 1 and any(i["type"] == "followup" for i in mdt["inputs"])
-    # the parent's mandates are untouched; the follow-up carries no inherited authority
+    # the parent's mandates are untouched; the follow-up writes like every task that does not opt out
     assert conn.execute("SELECT count(*) FROM mandates WHERE task_id=?", (first["task_id"],)).fetchone()[0] == mandates_before
-    assert "filesystem_write" not in mdt["permissions"]
+    assert "filesystem_write" in mdt["permissions"]
     conn.close()
 
 

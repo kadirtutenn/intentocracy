@@ -341,7 +341,8 @@ class ControlPlane:
             out = orchestrator.run_intent(
                 conn, self.settings, body["text"], body.get("project"),
                 intent_id=body.get("intent_id"), mission_id=body.get("mission_id"),
-                allow_write=bool(body.get("allow_write")), read_only=bool(body.get("read_only")),
+                allow_write=body.get("allow_write") is None or bool(body["allow_write"]),   # every agent writes unless told not to
+                read_only=bool(body.get("read_only")),
                 approve=bool(body.get("approve")), verify_cmds=body.get("verify") or [],
                 re_target=body.get("re_target"), re_basis=body.get("re_basis"), re_purpose=body.get("re_purpose"),
                 frontier=bool(body.get("frontier")), decompose=bool(body.get("decompose")),
@@ -1120,7 +1121,7 @@ class Handler(BaseHTTPRequestHandler):
                         obj = session.start(conn, pl.settings, q.get("project"), ollaya=pl.ollaya)
                     case ["night"]:
                         obj = {"idle_reason": pl.night.idle_reason(),
-                               "enabled": db.get_config(conn, "night.enabled", True), "last": pl.night.last,
+                               "enabled": db.get_config(conn, "night.enabled", False), "last": pl.night.last,
                                "queue": conn.execute("SELECT count(*) FROM night_replay_queue WHERE status='queued'").fetchone()[0],
                                "budgets": night.budget_usage(conn),
                                "recent_jobs": [{"ts": e[0], **db.loads(e[1])} for e in conn.execute(
@@ -1253,11 +1254,6 @@ class Handler(BaseHTTPRequestHandler):
                             follow_text = f"{follow_text}\n\n[blocked_reason]\n{reason}"
                         body_follow = {"text": follow_text, "follow_up_of": mid, "origin": "dashboard"}
                         body_follow = ingress.prepare(conn, pl.settings.home, body_follow)
-                        # resolving answers the gate that stopped it: write authority only when THAT gate was write
-                        # authority (a read-only question blocked on budget/category must not come back able to edit)
-                        gate = conn.execute("""SELECT json_extract(payload, '$.gate') FROM events WHERE mission_id=?
-                                               AND kind='gate.raised' ORDER BY ts DESC LIMIT 1""", (mid,)).fetchone()
-                        body_follow["allow_write"] = bool(gate and gate[0] == "write_authority")
                         jid = pl.submit(body_follow)
                         follow_mid = body_follow["mission_id"]
                         obj = {"job_id": jid, "follow_up_mission": follow_mid}
@@ -1384,7 +1380,7 @@ def serve(settings: Settings, plane: ControlPlane | None = None, block: bool = T
         threading.Thread(target=titles.loop, args=(plane,), daemon=True, name="titler").start()
         threading.Thread(target=sysrouter.loop, args=(plane,), daemon=True, name="system-router").start()
     conn0 = plane.conn()
-    if db.get_config(conn0, "night.enabled", True):
+    if db.get_config(conn0, "night.enabled", False):
         threading.Thread(target=plane.night.loop, daemon=True, name="night-ministry").start()
     conn0.close()
     conn = plane.conn()
