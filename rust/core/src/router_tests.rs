@@ -599,7 +599,7 @@ fn route_uses_the_tiebreak_inside_ties_only() {
     let want = ids.iter().find(|a| **a != pick_of(&base)).unwrap().to_string();
     let w = want.clone();
     let forced = run(Some(&move |_: &[Value], _: &Value, _: &Map<String, Value>| Ok(Some(w.clone()))));
-    assert!(pick_of(&forced) == want && why(&forced).contains("semantic tie-break"));
+    assert!(pick_of(&forced) == want && why(&forced).contains("decision model chose it"));
     assert_eq!(pick_of(&run(Some(&|_: &[Value], _: &Value, _: &Map<String, Value>| Ok(None)))), pick_of(&base));
 }
 
