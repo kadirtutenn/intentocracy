@@ -125,6 +125,17 @@ mod acceptance_policy {
     use super::*;
 
     #[test]
+    fn pinned_worker_must_be_eligible_and_runs_alone() {
+        let (h, proj) = setup();
+        let calls = ledger();
+        let out = go(&h, &proj, &scripted(vec![("DONE", BOTH)], &calls), |o| o.agent = Some("codex:default@gpt".into()));
+        assert!(out.state == "BLOCKED" && out.message.contains("codex:default@gpt is not eligible"), "{} {}", out.state, out.message);
+        assert_eq!(n(&calls), 0);
+        let out = go(&h, &proj, &scripted(vec![("DONE", BOTH)], &calls), |o| o.agent = Some("claude:default@haiku".into()));
+        assert!(out.state == "ARCHIVED" && n(&calls) == 1, "{} {}", out.state, out.message);
+    }
+
+    #[test]
     fn check_failure_overrides_done() {
         let (h, proj) = setup();
         let out = go(&h, &proj, &scripted(vec![("DONE", GREET_ONLY)], &ledger()), |o| o.max_attempts = Some(1));
