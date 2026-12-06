@@ -185,8 +185,6 @@ def test_supervision_endpoints(plane, tmp_path):
     assert a["status"] == "healthy" and a["evidence"][0]["bucket"] == m["bucket"]
     mem = c.get("/memory/health")
     assert mem["fts"]["status"] == "healthy" and mem["mode"].startswith("fts_only")  # tests run without an embedder
-    n = c.get("/night")
-    assert set(n["budgets"]) >= {"jobs_last_hour", "background_tokens_24h"} and "recent_jobs" in n
     assert "router" in c.get("/policy")
 
 

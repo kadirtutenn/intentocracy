@@ -6,10 +6,10 @@ use crate::error::{Error, Result};
 use crate::memory::SearchOpts;
 use crate::security::truthy;
 use crate::util::{py_repr_str, py_str, query_maps};
-use crate::{agentalerts, agentusage, archmap, autocompact, champions, classify, db, dbview, economics, feed, improve, ingress, memory, night,
+use crate::{agentalerts, agentusage, archmap, autocompact, champions, classify, db, dbview, economics, feed, improve, ingress, memory,
             orchestrator, priors, registry, router, routerpolicy, routerstats, security, session, taskgraph, uiapi};
 use rusqlite::Connection;
-use serde_json::{json, Map, Value};
+use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::io::Write;
 use std::sync::Arc;
@@ -290,21 +290,9 @@ fn get(pl: &Arc<Plane>, conn: &Connection, parts: &[&str], q: &Q) -> Result<(u16
         ["runs", rid, "audit"] => ok(security::audit(conn, rid)?),
         ["permissions"] => rows(conn, "SELECT * FROM permissions ORDER BY created_at DESC LIMIT 100").map(|v| (200, v)),
         ["session"] => ok(registry::Ctx::with_system(|ctx| session::start(conn, s, qs("project"), Some(&pl.ollaya), None, false, ctx, None))?),
-        ["night"] => ok(json!({
-            "idle_reason": pl.night_idle_reason(), "enabled": db::get_config(conn, "night.enabled")?.unwrap_or(json!(false)), "last": pl.night_last(),
-            "queue": conn.query_row("SELECT count(*) FROM night_replay_queue WHERE status='queued'", [], |r| r.get::<_, i64>(0))?,
-            "budgets": night::budget_usage(conn)?,
-            "recent_jobs": query_maps(conn, "SELECT ts, payload FROM events WHERE kind='night.job' ORDER BY ts DESC LIMIT 10", [])?.iter().map(|e| {
-                let mut o = Map::new();
-                o.insert("ts".into(), e["ts"].clone());
-                if let Value::Object(p) = reads::jl(e.get("payload")) {
-                    o.extend(p);
-                }
-                Value::Object(o)
-            }).collect::<Vec<_>>()})),
         ["router", "categories"] => ok(routerpolicy::categories(conn)?),
         ["router", "overview"] => ok(routerpolicy::overview(conn, &router::leaderboard(conn, &pl.pt(), None)?)?),
-        ["policy"] => ok(json!({"router": router::policy(conn)?, "router_version": router::POLICY_VERSION, "night": night::budget_usage(conn)?,
+        ["policy"] => ok(json!({"router": router::policy(conn)?, "router_version": router::POLICY_VERSION,
                                 "calibration": classify::calibration(conn)?})),
         ["economics", "shadow"] => ok(economics::shadow_report(conn)?),
         ["economics", "baseline"] => ok(economics::baseline_report(conn)?),
@@ -469,15 +457,6 @@ fn post(pl: &Arc<Plane>, conn: &Connection, parts: &[&str], body: &Value) -> Res
             ok(Value::Object(out))
         }
         ["plane", "concurrency"] => ok(pl.set_concurrency(conn, body)?),
-        ["night", "tick"] => ok(match pl.night_tick(conn)? {
-            Some(v) => v,
-            None => json!({"idle_reason": pl.night_idle_reason()}),
-        }),
-        ["night", onoff @ ("enable" | "disable")] => {
-            let on = *onoff == "enable";
-            db::set_config(conn, "night.enabled", &json!(on), "set by the Sovereign", "active")?;
-            ok(json!({"night.enabled": on, "note": "takes effect at next daemon start"}))
-        }
         ["pause"] => {
             pl.paused.store(true, std::sync::atomic::Ordering::SeqCst);
             ok(json!({"paused": true}))

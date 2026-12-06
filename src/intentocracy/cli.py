@@ -368,14 +368,6 @@ def cmd_agent(args, s):
         print({"agent_id": args.agent_id, "unfiltered": on})
 
 
-def cmd_night(args, s):
-    c = _plane(args, s)
-    if args.action == "status":
-        _print(c.get("/night"), True)
-    else:
-        _print(c.post(f"/night/{args.action}", timeout=s.run_timeout_s + 60), True)
-
-
 def cmd_improvements(args, s):
     c = _plane(args, s)
     for verb in ("rollback", "approve", "reject"):
@@ -667,8 +659,6 @@ def main(argv=None) -> int:
     rp = mutating("replay", help="shadow / coverage replays (evidence only, never applied)")
     rp.add_argument("--enqueue", type=int, default=0, help="queue up to N coverage replays")
     rp.add_argument("--run", type=int, default=0, help="execute up to N queued replays now")
-    ni = mutating("night", help="Night Ministry: bounded background evaluation")
-    ni.add_argument("action", choices=["status", "tick", "enable", "disable"])
     im = mutating("improvements", help="self-improvement ledger (tunings and proposals)")
     im.add_argument("--rollback")
     im.add_argument("--approve")
@@ -725,7 +715,7 @@ def main(argv=None) -> int:
                 "memory": cmd_memory, "skills": cmd_skills,
                 "calibration": cmd_calibration, "patterns": cmd_patterns, "champions": cmd_champions, "priors": cmd_priors, "titles": cmd_titles, "router": cmd_router, "plane": cmd_plane, "replay": cmd_replay,
                 "workflows": cmd_workflows, "permit": cmd_permit, "revoke": cmd_revoke, "audit": cmd_audit,
-                "agent": cmd_agent, "night": cmd_night, "improvements": cmd_improvements,
+                "agent": cmd_agent, "improvements": cmd_improvements,
                 "session": cmd_session, "graph": cmd_graph, "system": cmd_system, "laya": cmd_laya, "ledger": cmd_ledger, "ctxecon": cmd_ctxecon}
     try:
         if args.cmd == "init":
