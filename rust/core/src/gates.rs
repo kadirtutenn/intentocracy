@@ -15,6 +15,13 @@ pub const GATES: [(&str, &str); 7] = [
     ("acceptance_authority", "the required risk cannot be resolved by deterministic checks or independent verification"),
 ];
 
+// Bounds of the Acceptance Authority Router (acceptrouter.rs). Rules, not learned: the router optimizes inside them and
+// can never move them, because whatever learns from acceptance must not also choose how it is audited.
+/// share of would-be auto-accepts that always goes to an independent audit
+pub const AUDIT_FLOOR: f64 = 0.05;
+/// high/critical: the Sovereign decides, the router is not consulted
+pub const ROUTABLE_ACCEPTANCE_RISKS: [&str; 2] = ["low", "medium"];
+
 /// Risk classification alone is not authority. Only critical (destructive / irreversible / financial) work needs
 /// the Sovereign's approval.
 pub fn needs_risk_approval(risk: &str) -> bool {
