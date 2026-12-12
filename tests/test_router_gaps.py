@@ -319,9 +319,161 @@ def test_low_risk_work_never_goes_to_an_upper_tier_while_a_cheap_agent_qualifies
     for i in range(5):
         assert router.route(conn, task(conn, "debugging")[1], FP, c)["selected_agent_id"] == cheap
     assert router.route(conn, task(conn, "debugging")[1], {**FP, "risk": "medium"}, c)["selected_agent_id"] == cheap   # complexity 1
-    assert router.route(conn, task(conn, "debugging")[1], {**FP, "complexity": 3}, c)["selected_agent_id"] in (cheap, big)
+    assert router.route(conn, task(conn, "debugging")[1], {**FP, "complexity": 4}, c)["selected_agent_id"] in (cheap, big)
 
 
 def test_a_negated_verb_does_not_make_a_question_a_change():
     assert not classify._mutating("Which agents are healthy? Answer only, do not change anything.")
     assert classify._mutating("fix the bug") and classify._mutating("add tests without touching src")
+
+
+def test_a_reviewer_is_never_a_higher_tier_than_the_executor_unless_risk_is_high(conn):
+    cheap_exec, cheap_rev, big = "claude:default@exec", "claude:default@rev", "claude:default@bigrev"
+    agents = _cands(conn, [cheap_exec, cheap_rev, big])
+    for a, t in zip(agents, (1, 1, 3)):
+        a["metadata"] = {"tier": t}
+    for _ in range(10):   # the big reviewer has the best record: merit alone would pick it
+        verified_run(conn, big, "verification", True)
+    seen = set()
+
+    def fake(conn, task_id, fp, cands, *a, **k):   # capture which candidates the reviewer may route among
+        seen.update(c["agent_id"] for c in cands)
+        raise RuntimeError("stop")
+    orig = router.route
+    router.route = fake
+    try:
+        for risk, expect_big in (("medium", False), ("high", True)):
+            seen.clear()
+            mid, tid = task(conn, "debugging")[:2]
+            try:
+                reviewer._review_once(conn, None, tried=set(), executor=agents[0], agents=agents, project=None, intent={}, text="t",
+                                      fpd={**FP, "risk": risk, "bucket": "debugging"}, mission_id=mid, task_id=tid,
+                                      worker_return=None, workdir=None, changed=[])
+            except RuntimeError:
+                pass
+            assert (big in seen) == expect_big, (risk, seen)
+    finally:
+        router.route = orig
+
+
+def test_a_cheap_attempt_runs_on_a_budget_and_a_cut_escalates_a_tier(conn, settings, tmp_path):
+    import subprocess
+    from tests.helpers import git_repo
+    # the budget follows the odds: p/(1-p) * (ratio-1) typical runs; none at the top of the ladder
+    assert router.attempt_budget(conn, {"tier": 1, "p_accept": 0.5}, [1, 2], "debugging", 3.0)[0] == 2 * router.TYPICAL_SUCCESS_S
+    assert router.attempt_budget(conn, {"tier": 1, "p_accept": 0.8}, [1, 2], "debugging", 3.0)[0] > 4 * router.TYPICAL_SUCCESS_S
+    assert router.attempt_budget(conn, {"tier": 2, "p_accept": 0.5}, [1, 2], "debugging", 3.0) is None
+    proj = git_repo(tmp_path / "proj")
+    for a, t in (("claude:default@haiku", 1), ("claude:default@cheap2", 1), ("claude:default@sonnet", 2)):
+        agent(conn, a)
+        conn.execute("UPDATE agents SET metadata=json_set(coalesce(metadata, '{}'), '$.tier', ?) WHERE agent_id=?", (t, a))
+    seen = []
+
+    def run(cmd, **kw):
+        seen.append(kw["timeout"])
+        if len(seen) == 1:   # the cheap attempt does not finish inside its budget
+            raise subprocess.TimeoutExpired(cmd, kw["timeout"])
+        return seq_runner(GOOD)(cmd, **kw)
+    out = go(conn, settings, proj, run)
+    assert out.accepted is True and seen[0] < settings.run_timeout_s
+    assert out.attempts[0]["failure_type"] == "ROUTING"
+    assert out.agent_id == "claude:default@sonnet"   # a tier up: not the other tier-1 agent, and not a decomposition
+    assert seen[1] == settings.run_timeout_s          # the top eligible tier runs on the task's own time limit
+
+
+def test_between_equals_the_agent_that_burns_fewer_tokens_per_attempt_wins(conn):
+    lean, hungry = "claude:default@lean", "claude:default@hungry"
+    c = _cands(conn, [lean, hungry])
+    for a, tok in ((lean, 10_000), (hungry, 100_000)):   # same verified record, ten times the tokens per attempt
+        for _ in range(5):
+            verified_run(conn, a, "debugging", True, cost={"input_fresh_tokens": tok, "output_tokens": 1000, "cache_read_tokens": 0})
+    rel = router.relative_costs(conn, [lean, hungry, "claude:default@unmeasured"], router.COST_WEIGHTS)
+    assert rel[lean] < 1.0 < rel[hungry] and rel["claude:default@unmeasured"] == 1.0   # unknown cost is typical cost
+    picks = [router.route(conn, task(conn, "debugging")[1], {**FP, "risk": "medium"}, c)["selected_agent_id"] for _ in range(20)]
+    assert picks.count(lean) >= 19
+
+
+def _budget_ladder(conn):
+    for a, t in (("claude:default@haiku", 1), ("claude:default@cheap2", 1), ("claude:default@sonnet", 2)):
+        agent(conn, a)
+        conn.execute("UPDATE agents SET metadata=json_set(coalesce(metadata, '{}'), '$.tier', ?) WHERE agent_id=?", (t, a))
+
+
+def _timed(conn, agent_id, wall, accepted, cut=False):
+    rid = verified_run(conn, agent_id, "debugging", accepted, cost={"wall_time_s": wall}, counts=0)
+    if cut:
+        conn.execute("UPDATE runs SET failure_type='ROUTING', metadata=json_set(metadata, '$.budget_cut', 1) WHERE run_id=?", (rid,))
+
+
+def test_a_budget_cut_is_a_censored_observation_never_a_merit_vote(conn, settings, tmp_path):
+    import subprocess
+    from intentocracy import economics
+    from tests.helpers import git_repo
+    proj = git_repo(tmp_path / "proj")
+    _budget_ladder(conn)
+    seen = []
+
+    def run(cmd, **kw):
+        seen.append(kw["timeout"])
+        if len(seen) == 1:
+            raise subprocess.TimeoutExpired(cmd, kw["timeout"])
+        return seq_runner(GOOD)(cmd, **kw)
+    out = go(conn, settings, proj, run)
+    assert out.accepted is True and out.agent_id == "claude:default@sonnet"   # still escalates a tier
+    rid, cut_agent, md, fp = conn.execute("""SELECT r.run_id, r.agent_id, r.metadata, t.fingerprint FROM runs r
+                                             JOIN tasks t ON t.task_id=r.task_id WHERE r.failure_type='ROUTING'""").fetchone()
+    assert conn.execute("SELECT count(*) FROM evaluations WHERE run_id=? AND counts_for_merit=1", (rid,)).fetchone()[0] == 0
+    md, fp = db.loads(md), db.loads(fp)
+    assert md["budget_cut"] and md["budget_s"] == seen[0]   # what the time-to-outcome estimator needs
+    m = router.contextual_merit(conn, cut_agent, fp, {}, router.DEFAULT_POLICY["evidence_weights"])
+    assert (m["a"], m["b"]) == router.prior_for(cut_agent, fp["bucket"])   # p_accept on the next route is untouched
+    est = economics.estimate(conn, cut_agent, fp, router.COST_WEIGHTS)
+    assert est["n"] == 0 and economics.uneconomic(est, None) is None
+
+
+def test_the_budget_is_chosen_from_the_measured_time_to_outcome(conn):
+    _budget_ladder(conn)
+    haiku, sonnet, pick = "claude:default@haiku", "claude:default@sonnet", {"tier": 1, "p_accept": 0.2}
+    cold = lambda: 0.25 * 2 * router.typical_success_s(conn, 1, "debugging")   # p/(1-p) * (ratio-1) * typical
+    for _ in range(3):
+        _timed(conn, sonnet, 200, True)        # straight up costs 3 x 200s
+    for w in (300, 360, 420):
+        _timed(conn, haiku, w, True)
+    for _ in range(3):
+        _timed(conn, haiku, 20, False)
+    assert router.attempt_budget(conn, pick, [1, 2], "debugging", 3.0)[0] == cold()   # 6 finished runs: still the cold start
+    for w in (480, 540, 600):
+        _timed(conn, haiku, w, True)
+    for _ in range(3):
+        _timed(conn, haiku, 20, False)
+    # successes are slow, failures fast: a budget on the odds (p 0.2 -> 300s) would cut the successes first
+    b, why = router.attempt_budget(conn, pick, [1, 2], "debugging", 3.0)
+    assert b >= 600 > cold() and "not supported" not in why
+    for _ in range(4):   # cuts are censored at their cut time, not counted as failures
+        _timed(conn, haiku, 100, False, cut=True)
+    assert router.attempt_budget(conn, pick, [1, 2], "debugging", 3.0)[0] >= 600
+    for _ in range(40):  # the upper tier turns out fast (its p90 too): no budget beats going straight up; said, not silently rerouted
+        _timed(conn, sonnet, 30, True)
+    b, why = router.attempt_budget(conn, pick, [1, 2], "debugging", 3.0)
+    assert b and "cheap-first not supported by the time data" in why
+
+
+def test_the_routed_agents_selection_probability_is_recorded(conn):
+    c = _board(conn)
+    fp = {**FP, "risk": "medium"}
+    tid = task(conn, "debugging")[1]
+    d = router.route(conn, tid, fp, c)
+    by = {x["agent_id"]: x for x in d["candidates"]}
+    assert abs(sum(x["propensity"] for x in d["candidates"]) - 1) < 1e-6
+    assert 0 < by[LEAD]["propensity"] < 1 and 0 < by[SECOND]["propensity"] < 1 and by[BOTTOM]["propensity"] == 0
+    assert d["selected_agent_id"] == max((LEAD, SECOND), key=lambda a: by[a]["index"])   # the pick is still the best draw
+    again = router.route(conn, tid, fp, c)   # same task: same draw, same pick, same propensities
+    assert again["selected_agent_id"] == d["selected_agent_id"]
+    assert [(x["sample"], x["propensity"]) for x in again["candidates"]] == [(x["sample"], x["propensity"]) for x in d["candidates"]]
+    stored = db.loads(conn.execute("SELECT candidates FROM routing_decisions WHERE routing_id=?", (d["routing_id"],)).fetchone()[0])
+    assert stored[0]["propensity"] == d["candidates"][0]["propensity"]
+    hi = router.route(conn, task(conn, "debugging")[1], {**FP, "risk": "high"}, c)   # deterministic branch: the pick is certain
+    assert {x["agent_id"]: x["propensity"] for x in hi["candidates"]}[hi["selected_agent_id"]] == 1.0
+    assert sum(x["propensity"] for x in hi["candidates"]) == 1.0
+    wf = router.route_cached(conn, task(conn, "debugging")[1], fp, c[0], {"signature": "s" * 12, "successes": 3, "similarity": 1.0})
+    assert wf["candidates"][0]["propensity"] == 1.0

@@ -179,8 +179,9 @@
     <p class="lead">Measured on one Mac, on real work. Small samples, published with their limits.</p>
     <dl class="stats">
       <div><dt>Agents governed</dt><dd class="n">14</dd><dd>One per usable model across Claude Code, Codex, OpenCode and Antigravity.</dd></div>
-      <div><dt>Tests passing</dt><dd class="n">1,706</dd><dd>895 Python + 811 Rust, all green on 5 Dec 2026. Every article has a regression test.</dd></div>
+      <div><dt>Tests passing</dt><dd class="n">1,725</dd><dd>914 Python (re-run 12 Dec 2026) + 811 Rust (5 Dec). Every article has a regression test.</dd></div>
       <div><dt>Tokens per accepted small edit</dt><dd class="n">4,746 → 1,435</dd><dd>After economic routing, six edits per phase.</dd></div>
+      <div><dt>Tokens per accepted task, Claude tool set</dt><dd class="n">102,748 → 35,247</dd><dd>Same 8 tasks, haiku, 8/8 accepted both ways, 8/8 pairs lower (sign test p 0.0078). Wall time unchanged within noise.</dd></div>
       <div class="neg"><dt>Scope-drift gate</dt><dd class="n">AUC ≈ 0.5</dd><dd>Measured negative. It abstains instead of guessing.</dd></div>
     </dl>
   </div>

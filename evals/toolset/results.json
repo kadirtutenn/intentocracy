@@ -1,0 +1,643 @@
+{
+ "state": "COMPLETE",
+ "design": {
+  "agent": "claude:default@haiku",
+  "keys": [
+   "mut-00",
+   "mut-05",
+   "mut-10",
+   "mut-15",
+   "hard-00",
+   "hard-03",
+   "hard-06",
+   "hard-09"
+  ],
+  "arms": {
+   "control": "no --tools flag (CLI default tool set)",
+   "treatment": "--tools Read,Grep,Glob,Bash,WebFetch,WebSearch,Edit,Write (all 8 keys are write tasks)"
+  },
+  "runs_per_cell": 1,
+  "arm_order": "control first on even key index, treatment first on odd",
+  "weights": {
+   "fresh": 0.4,
+   "cache_write": 0.4,
+   "output": 0.8,
+   "cache_read": 0.05
+  },
+  "adapters_py_sha256_16": "e3ffaeab452e82b1",
+  "claude_cli": "2.1.312 (Claude Code)"
+ },
+ "worker_runs_spent": 16,
+ "infra_error_runs": 0,
+ "complete_pairs": 8,
+ "arms": {
+  "control": {
+   "runs": 8,
+   "accepted": 8,
+   "component_sums": {
+    "fresh": 52,
+    "cache_write": 66809,
+    "output": 16849,
+    "cache_read": 738276
+   },
+   "raw_tokens_sum": 821986,
+   "weighted_tokens_sum": 77137.6,
+   "wall_s_sum": 127.56,
+   "model_calls_sum": 36,
+   "list_price_equivalent_usd_sum": 0.0292,
+   "per_accepted": {
+    "weighted_tokens": 9642.2,
+    "raw_tokens": 102748.25,
+    "wall_s": 15.95,
+    "list_price_equivalent_usd": 0.0036
+   }
+  },
+  "treatment": {
+   "runs": 8,
+   "accepted": 8,
+   "component_sums": {
+    "fresh": 50,
+    "cache_write": 28542,
+    "output": 16219,
+    "cache_read": 237166
+   },
+   "raw_tokens_sum": 281977,
+   "weighted_tokens_sum": 36270.3,
+   "wall_s_sum": 120.79,
+   "model_calls_sum": 35,
+   "list_price_equivalent_usd_sum": 0.0162,
+   "per_accepted": {
+    "weighted_tokens": 4533.79,
+    "raw_tokens": 35247.12,
+    "wall_s": 15.1,
+    "list_price_equivalent_usd": 0.002
+   }
+  }
+ },
+ "aggregate_relative_change_treatment_vs_control": {
+  "weighted_tokens_per_accepted": -0.5298,
+  "raw_tokens_per_accepted": -0.657,
+  "wall_s_per_accepted": -0.0533,
+  "list_price_equivalent_usd_per_accepted": -0.4444
+ },
+ "paired": {
+  "weighted_tokens": {
+   "diff_treatment_minus_control": {
+    "mut-00": -6299.7,
+    "mut-05": -3759.5,
+    "mut-10": -7320.4,
+    "mut-15": -5328.7,
+    "hard-00": -2824.0,
+    "hard-03": -3620.5,
+    "hard-06": -3178.3,
+    "hard-09": -8536.2
+   },
+   "median_diff": -4544.1,
+   "median_relative_diff": -0.5346500000000001,
+   "sign_test": {
+    "n_nonzero": 8,
+    "positive": 0,
+    "negative": 8,
+    "p_two_sided": 0.0078
+   },
+   "wilcoxon_signed_rank": {
+    "n_nonzero": 8,
+    "W_plus": 0,
+    "p_two_sided": 0.0078
+   }
+  },
+  "raw_tokens": {
+   "diff_treatment_minus_control": {
+    "mut-00": -91561,
+    "mut-05": -40836,
+    "mut-10": -101050,
+    "mut-15": -71272,
+    "hard-00": -28656,
+    "hard-03": -40646,
+    "hard-06": -39881,
+    "hard-09": -126107
+   },
+   "median_diff": -56054.0,
+   "median_relative_diff": -0.6456999999999999,
+   "sign_test": {
+    "n_nonzero": 8,
+    "positive": 0,
+    "negative": 8,
+    "p_two_sided": 0.0078
+   },
+   "wilcoxon_signed_rank": {
+    "n_nonzero": 8,
+    "W_plus": 0,
+    "p_two_sided": 0.0078
+   }
+  },
+  "wall_s": {
+   "diff_treatment_minus_control": {
+    "mut-00": 0.13,
+    "mut-05": -0.23,
+    "mut-10": -1.94,
+    "mut-15": -2.25,
+    "hard-00": 1.9,
+    "hard-03": -1.34,
+    "hard-06": 0.26,
+    "hard-09": -3.3
+   },
+   "median_diff": -0.785,
+   "median_relative_diff": -0.062150000000000004,
+   "sign_test": {
+    "n_nonzero": 8,
+    "positive": 3,
+    "negative": 5,
+    "p_two_sided": 0.7266
+   },
+   "wilcoxon_signed_rank": {
+    "n_nonzero": 8,
+    "W_plus": 9,
+    "p_two_sided": 0.25
+   }
+  },
+  "model_calls": {
+   "diff_treatment_minus_control": {
+    "mut-00": 1,
+    "mut-05": 0,
+    "mut-10": 0,
+    "mut-15": -1,
+    "hard-00": 1,
+    "hard-03": 0,
+    "hard-06": 0,
+    "hard-09": -2
+   },
+   "median_diff": 0.0,
+   "median_relative_diff": 0.0,
+   "sign_test": {
+    "n_nonzero": 4,
+    "positive": 2,
+    "negative": 2,
+    "p_two_sided": 1.0
+   },
+   "wilcoxon_signed_rank": {
+    "n_nonzero": 4,
+    "W_plus": 4,
+    "p_two_sided": 1.0
+   }
+  },
+  "fresh": {
+   "diff_treatment_minus_control": {
+    "mut-00": 2,
+    "mut-05": 0,
+    "mut-10": 0,
+    "mut-15": -2,
+    "hard-00": 2,
+    "hard-03": 0,
+    "hard-06": 0,
+    "hard-09": -4
+   },
+   "median_diff": 0.0,
+   "median_relative_diff": 0.0,
+   "sign_test": {
+    "n_nonzero": 4,
+    "positive": 2,
+    "negative": 2,
+    "p_two_sided": 1.0
+   },
+   "wilcoxon_signed_rank": {
+    "n_nonzero": 4,
+    "W_plus": 4,
+    "p_two_sided": 1.0
+   }
+  },
+  "cache_write": {
+   "diff_treatment_minus_control": {
+    "mut-00": -4771,
+    "mut-05": -4522,
+    "mut-10": -6171,
+    "mut-15": -4608,
+    "hard-00": -4221,
+    "hard-03": -4645,
+    "hard-06": -4215,
+    "hard-09": -5114
+   },
+   "median_diff": -4626.5,
+   "median_relative_diff": -0.58925,
+   "sign_test": {
+    "n_nonzero": 8,
+    "positive": 0,
+    "negative": 8,
+    "p_two_sided": 0.0078
+   },
+   "wilcoxon_signed_rank": {
+    "n_nonzero": 8,
+    "W_plus": 0,
+    "p_two_sided": 0.0078
+   }
+  },
+  "output": {
+   "diff_treatment_minus_control": {
+    "mut-00": -70,
+    "mut-05": -180,
+    "mut-10": -144,
+    "mut-15": -202,
+    "hard-00": 114,
+    "hard-03": 50,
+    "hard-06": 388,
+    "hard-09": -586
+   },
+   "median_diff": -107.0,
+   "median_relative_diff": -0.0639,
+   "sign_test": {
+    "n_nonzero": 8,
+    "positive": 3,
+    "negative": 5,
+    "p_two_sided": 0.7266
+   },
+   "wilcoxon_signed_rank": {
+    "n_nonzero": 8,
+    "W_plus": 11,
+    "p_two_sided": 0.3828
+   }
+  },
+  "cache_read": {
+   "diff_treatment_minus_control": {
+    "mut-00": -86722,
+    "mut-05": -36134,
+    "mut-10": -94735,
+    "mut-15": -66460,
+    "hard-00": -24551,
+    "hard-03": -36051,
+    "hard-06": -36054,
+    "hard-09": -120403
+   },
+   "median_diff": -51297.0,
+   "median_relative_diff": -0.66885,
+   "sign_test": {
+    "n_nonzero": 8,
+    "positive": 0,
+    "negative": 8,
+    "p_two_sided": 0.0078
+   },
+   "wilcoxon_signed_rank": {
+    "n_nonzero": 8,
+    "W_plus": 0,
+    "p_two_sided": 0.0078
+   }
+  }
+ },
+ "discordant_acceptance": {},
+ "acceptance_verdict": "INCONCLUSIVE: 8 pairs cannot show the acceptance rates are equal; no key differed between arms in this sample",
+ "power_note": "n=8 pairs, one run per cell: the smallest possible two-sided p is 0.0078 (all 8 one way); a non-significant difference is not equivalence. Run-to-run variance within a cell is unmeasured.",
+ "tool_calls": "not exposed by `claude --output-format json` (num_turns is reported as model_calls); null per run",
+ "rows": [
+  {
+   "key": "mut-00",
+   "arm": "control",
+   "accepted": true,
+   "failure_type": null,
+   "fresh": 10,
+   "cache_read": 144392,
+   "cache_write": 9825,
+   "output": 1418,
+   "model_calls": 6,
+   "tool_calls": null,
+   "permission_denials": 2,
+   "wall_s": 14.4,
+   "list_price_equivalent_usd": 0.00411892,
+   "usage_partial": false,
+   "timed_out": false,
+   "tools_flag": null,
+   "infra_error": false,
+   "error_class": null,
+   "weighted_tokens": 12288.0,
+   "raw_tokens": 155645
+  },
+  {
+   "key": "mut-00",
+   "arm": "treatment",
+   "accepted": true,
+   "failure_type": null,
+   "fresh": 12,
+   "cache_read": 57670,
+   "cache_write": 5054,
+   "output": 1348,
+   "model_calls": 7,
+   "tool_calls": null,
+   "permission_denials": 1,
+   "wall_s": 14.53,
+   "list_price_equivalent_usd": 0.0022627000000000003,
+   "usage_partial": false,
+   "timed_out": false,
+   "tools_flag": "Read,Grep,Glob,Bash,WebFetch,WebSearch,Edit,Write",
+   "infra_error": false,
+   "error_class": null,
+   "weighted_tokens": 5988.3,
+   "raw_tokens": 64084
+  },
+  {
+   "key": "mut-05",
+   "arm": "treatment",
+   "accepted": true,
+   "failure_type": null,
+   "fresh": 4,
+   "cache_read": 17764,
+   "cache_write": 2639,
+   "output": 1349,
+   "model_calls": 3,
+   "tool_calls": null,
+   "permission_denials": 1,
+   "wall_s": 13.6,
+   "list_price_equivalent_usd": 0.00138034,
+   "usage_partial": false,
+   "timed_out": false,
+   "tools_flag": "Read,Grep,Glob,Bash,WebFetch,WebSearch,Edit,Write",
+   "infra_error": false,
+   "error_class": null,
+   "weighted_tokens": 3024.6,
+   "raw_tokens": 21756
+  },
+  {
+   "key": "mut-05",
+   "arm": "control",
+   "accepted": true,
+   "failure_type": null,
+   "fresh": 4,
+   "cache_read": 53898,
+   "cache_write": 7161,
+   "output": 1529,
+   "model_calls": 3,
+   "tool_calls": null,
+   "permission_denials": 1,
+   "wall_s": 13.83,
+   "list_price_equivalent_usd": 0.00273608,
+   "usage_partial": false,
+   "timed_out": false,
+   "tools_flag": null,
+   "infra_error": false,
+   "error_class": null,
+   "weighted_tokens": 6784.1,
+   "raw_tokens": 62592
+  },
+  {
+   "key": "mut-10",
+   "arm": "control",
+   "accepted": true,
+   "failure_type": null,
+   "fresh": 10,
+   "cache_read": 144483,
+   "cache_write": 9907,
+   "output": 1836,
+   "model_calls": 7,
+   "tool_calls": null,
+   "permission_denials": 2,
+   "wall_s": 16.57,
+   "list_price_equivalent_usd": 0.00434523,
+   "usage_partial": false,
+   "timed_out": false,
+   "tools_flag": null,
+   "infra_error": false,
+   "error_class": null,
+   "weighted_tokens": 12659.8,
+   "raw_tokens": 156236
+  },
+  {
+   "key": "mut-10",
+   "arm": "treatment",
+   "accepted": true,
+   "failure_type": null,
+   "fresh": 10,
+   "cache_read": 49748,
+   "cache_write": 3736,
+   "output": 1692,
+   "model_calls": 7,
+   "tool_calls": null,
+   "permission_denials": 2,
+   "wall_s": 14.63,
+   "list_price_equivalent_usd": 0.0020916800000000003,
+   "usage_partial": false,
+   "timed_out": false,
+   "tools_flag": "Read,Grep,Glob,Bash,WebFetch,WebSearch,Edit,Write",
+   "infra_error": false,
+   "error_class": null,
+   "weighted_tokens": 5339.4,
+   "raw_tokens": 55186
+  },
+  {
+   "key": "mut-15",
+   "arm": "treatment",
+   "accepted": true,
+   "failure_type": null,
+   "fresh": 4,
+   "cache_read": 17725,
+   "cache_write": 2597,
+   "output": 1349,
+   "model_calls": 3,
+   "tool_calls": null,
+   "permission_denials": 1,
+   "wall_s": 12.14,
+   "list_price_equivalent_usd": 0.00137155,
+   "usage_partial": false,
+   "timed_out": false,
+   "tools_flag": "Read,Grep,Glob,Bash,WebFetch,WebSearch,Edit,Write",
+   "infra_error": false,
+   "error_class": null,
+   "weighted_tokens": 3005.8,
+   "raw_tokens": 21675
+  },
+  {
+   "key": "mut-15",
+   "arm": "control",
+   "accepted": true,
+   "failure_type": null,
+   "fresh": 6,
+   "cache_read": 84185,
+   "cache_write": 7205,
+   "output": 1551,
+   "model_calls": 4,
+   "tool_calls": null,
+   "permission_denials": 1,
+   "wall_s": 14.39,
+   "list_price_equivalent_usd": 0.0030589500000000004,
+   "usage_partial": false,
+   "timed_out": false,
+   "tools_flag": null,
+   "infra_error": false,
+   "error_class": null,
+   "weighted_tokens": 8334.5,
+   "raw_tokens": 92947
+  },
+  {
+   "key": "hard-00",
+   "arm": "control",
+   "accepted": true,
+   "failure_type": null,
+   "fresh": 4,
+   "cache_read": 53999,
+   "cache_write": 8189,
+   "output": 2792,
+   "model_calls": 3,
+   "tool_calls": null,
+   "permission_denials": 1,
+   "wall_s": 17.03,
+   "list_price_equivalent_usd": 0.00357419,
+   "usage_partial": false,
+   "timed_out": false,
+   "tools_flag": null,
+   "infra_error": false,
+   "error_class": null,
+   "weighted_tokens": 8210.8,
+   "raw_tokens": 64984
+  },
+  {
+   "key": "hard-00",
+   "arm": "treatment",
+   "accepted": true,
+   "failure_type": null,
+   "fresh": 6,
+   "cache_read": 29448,
+   "cache_write": 3968,
+   "output": 2906,
+   "model_calls": 4,
+   "tool_calls": null,
+   "permission_denials": 2,
+   "wall_s": 18.93,
+   "list_price_equivalent_usd": 0.00254168,
+   "usage_partial": false,
+   "timed_out": false,
+   "tools_flag": "Read,Grep,Glob,Bash,WebFetch,WebSearch,Edit,Write",
+   "infra_error": false,
+   "error_class": null,
+   "weighted_tokens": 5386.8,
+   "raw_tokens": 36328
+  },
+  {
+   "key": "hard-03",
+   "arm": "treatment",
+   "accepted": true,
+   "failure_type": null,
+   "fresh": 4,
+   "cache_read": 17841,
+   "cache_write": 2835,
+   "output": 1726,
+   "model_calls": 3,
+   "tool_calls": null,
+   "permission_denials": 1,
+   "wall_s": 11.1,
+   "list_price_equivalent_usd": 0.00160881,
+   "usage_partial": false,
+   "timed_out": false,
+   "tools_flag": "Read,Grep,Glob,Bash,WebFetch,WebSearch,Edit,Write",
+   "infra_error": false,
+   "error_class": null,
+   "weighted_tokens": 3408.5,
+   "raw_tokens": 22406
+  },
+  {
+   "key": "hard-03",
+   "arm": "control",
+   "accepted": true,
+   "failure_type": null,
+   "fresh": 4,
+   "cache_read": 53892,
+   "cache_write": 7480,
+   "output": 1676,
+   "model_calls": 3,
+   "tool_calls": null,
+   "permission_denials": 1,
+   "wall_s": 12.44,
+   "list_price_equivalent_usd": 0.00287332,
+   "usage_partial": false,
+   "timed_out": false,
+   "tools_flag": null,
+   "infra_error": false,
+   "error_class": null,
+   "weighted_tokens": 7029.0,
+   "raw_tokens": 63052
+  },
+  {
+   "key": "hard-06",
+   "arm": "control",
+   "accepted": true,
+   "failure_type": null,
+   "fresh": 4,
+   "cache_read": 53910,
+   "cache_write": 7561,
+   "output": 2064,
+   "model_calls": 3,
+   "tool_calls": null,
+   "permission_denials": 1,
+   "wall_s": 15.81,
+   "list_price_equivalent_usd": 0.0030837000000000004,
+   "usage_partial": false,
+   "timed_out": false,
+   "tools_flag": null,
+   "infra_error": false,
+   "error_class": null,
+   "weighted_tokens": 7372.7,
+   "raw_tokens": 63539
+  },
+  {
+   "key": "hard-06",
+   "arm": "treatment",
+   "accepted": true,
+   "failure_type": null,
+   "fresh": 4,
+   "cache_read": 17856,
+   "cache_write": 3346,
+   "output": 2452,
+   "model_calls": 3,
+   "tool_calls": null,
+   "permission_denials": 1,
+   "wall_s": 16.07,
+   "list_price_equivalent_usd": 0.0020741600000000002,
+   "usage_partial": false,
+   "timed_out": false,
+   "tools_flag": "Read,Grep,Glob,Bash,WebFetch,WebSearch,Edit,Write",
+   "infra_error": false,
+   "error_class": null,
+   "weighted_tokens": 4194.4,
+   "raw_tokens": 23658
+  },
+  {
+   "key": "hard-09",
+   "arm": "treatment",
+   "accepted": true,
+   "failure_type": null,
+   "fresh": 6,
+   "cache_read": 29114,
+   "cache_write": 4367,
+   "output": 3397,
+   "model_calls": 5,
+   "tool_calls": null,
+   "permission_denials": 2,
+   "wall_s": 19.79,
+   "list_price_equivalent_usd": 0.00286364,
+   "usage_partial": false,
+   "timed_out": false,
+   "tools_flag": "Read,Grep,Glob,Bash,WebFetch,WebSearch,Edit,Write",
+   "infra_error": false,
+   "error_class": null,
+   "weighted_tokens": 5922.5,
+   "raw_tokens": 36884
+  },
+  {
+   "key": "hard-09",
+   "arm": "control",
+   "accepted": true,
+   "failure_type": null,
+   "fresh": 10,
+   "cache_read": 149517,
+   "cache_write": 9481,
+   "output": 3983,
+   "model_calls": 7,
+   "tool_calls": null,
+   "permission_denials": 3,
+   "wall_s": 23.09,
+   "list_price_equivalent_usd": 0.005383870000000001,
+   "usage_partial": false,
+   "timed_out": false,
+   "tools_flag": null,
+   "infra_error": false,
+   "error_class": null,
+   "weighted_tokens": 14458.7,
+   "raw_tokens": 162991
+  }
+ ]
+}

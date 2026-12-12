@@ -50,20 +50,23 @@ def shadow_pick(conn, cands: list[dict], fp: dict, weights: dict, quality_floor:
             "n": e["n"], "level": e["level"], "actual_expected_cost": ests[actual]["expected_cost"]}
 
 
+def recorded(conn, key: str):
+    """(decision, shadow) for every decision that recorded `key`, oldest first, with the routed run's verdict."""
+    for r in conn.execute("""SELECT d.task_id, d.selected_agent_id, d.candidates, d.created_at,
+                                    (SELECT accepted FROM runs x WHERE x.task_id=d.task_id AND x.mode='primary'
+                                       AND x.ended_at IS NOT NULL ORDER BY x.started_at DESC LIMIT 1) AS accepted
+                             FROM routing_decisions d WHERE d.candidates LIKE ? ORDER BY d.created_at""", (f"%{key}%",)):
+        if (sh := next((c[key] for c in db.loads(r["candidates"]) if key in c), None)):
+            yield {"task_id": r["task_id"], "routed": r["selected_agent_id"], "accepted": r["accepted"]}, sh
+
+
 SHADOW_MIN_COMPARABLE = 20   # necessary, not sufficient, before anyone considers enforcing M-size economic routing
 
 
 def shadow_report(conn) -> dict:
     """Shadow picks vs what was routed and realized. Counterfactual outcomes are unobserved by construction: only the
     routed agent ran, so a disagreement shows where a decision would change, not that it would have been better."""
-    rows = []
-    for r in conn.execute("""SELECT d.task_id, d.selected_agent_id, d.candidates, d.created_at,
-                                    (SELECT accepted FROM runs x WHERE x.task_id=d.task_id AND x.mode='primary'
-                                       AND x.ended_at IS NOT NULL ORDER BY x.started_at DESC LIMIT 1) AS accepted
-                             FROM routing_decisions d WHERE d.candidates LIKE '%econ_shadow%' ORDER BY d.created_at"""):
-        sh = next((c["econ_shadow"] for c in db.loads(r["candidates"]) if "econ_shadow" in c), None)
-        if sh:
-            rows.append({"task_id": r["task_id"], "routed": r["selected_agent_id"], "accepted": r["accepted"], **sh})
+    rows = [{**r, **sh} for r, sh in recorded(conn, "econ_shadow")]
     comparable = [x for x in rows if x["agrees"] is not None]
     dis = [x for x in comparable if not x["agrees"]]
     return {"decisions": len(rows), "comparable": len(comparable), "agree": len(comparable) - len(dis),
@@ -80,16 +83,18 @@ def _attempt_cost(cost: dict, adapter: str, weights: dict) -> float | None:
     if f is None or o is None:
         return None
     cache = c if (adapter in CACHE_TRUSTED and c is not None) else 0
-    return weights["input_fresh_tokens"] * f + weights["output_tokens"] * o + weights["cache_read_tokens"] * cache
+    written = cost.get("cache_write_tokens") or 0   # input processed uncached and stored: fresh input, not free (claude: ~8k per run)
+    return weights["input_fresh_tokens"] * (f + written) + weights["output_tokens"] * o + weights["cache_read_tokens"] * cache
 
 
-def _rows(conn, agent_id: str) -> list[dict]:
+def _rows(conn, agent_id: str | None) -> list[dict]:   # None: every agent
     return [dict(r) for r in conn.execute(
-        """SELECT r.accepted, r.cost, r.failure_type, t.bucket, json_extract(t.fingerprint,'$.risk') AS risk,
+        """SELECT r.agent_id, r.accepted, r.cost, r.failure_type, t.bucket, json_extract(t.fingerprint,'$.risk') AS risk,
                   json_extract(t.fingerprint,'$.complexity') AS cx
            FROM runs r JOIN tasks t ON t.task_id=r.task_id
-           WHERE r.agent_id=? AND r.mode='primary' AND r.ended_at IS NOT NULL AND r.accepted IS NOT NULL
-             AND coalesce(json_extract(r.metadata,'$.role'),'') != 'planner'""", (agent_id,))]
+           WHERE coalesce(?, r.agent_id)=r.agent_id AND r.mode='primary' AND r.ended_at IS NOT NULL AND r.accepted IS NOT NULL
+             AND coalesce(json_extract(r.metadata,'$.role'),'') != 'planner'
+             AND coalesce(json_extract(r.metadata,'$.budget_cut'),0) = 0""", (agent_id,))]   # the router ended a cut run: censored, not an attempt that failed
 
 
 def estimate(conn, agent_id: str, fp: dict, weights: dict) -> dict:

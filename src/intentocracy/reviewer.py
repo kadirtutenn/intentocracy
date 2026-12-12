@@ -49,7 +49,7 @@ def _review_once(conn, settings, *, tried, executor, agents, project, intent, te
     # independence: another variant of the executor's own model is not a second opinion; used only if nothing else is
     model = lambda a: a["agent_id"].rsplit("@", 1)[-1]
     cands = [c for c in cands if model(c) != model(executor)] or cands
-    if fpd["risk"] != "high" and fpd.get("complexity", 2) <= 1:   # a check on trivial work must not cost more than the work itself
+    if fpd["risk"] != "high":   # unless the stakes are high, a check must not cost more than the work it checks
         cands = [c for c in cands if (c.get("metadata") or {}).get("tier", 2) <= max((executor.get("metadata") or {}).get("tier", 2), 1)] or cands
     cands = [c for c in cands if c["agent_id"] not in tried] or ([] if tried else cands)
     if not cands:

@@ -202,7 +202,8 @@ def run(conn, settings, agent_id: str, bench_id: str, run=subprocess.run) -> dic
         states.transition(conn, mid, s, "night ministry benchmark")
     intent = {"intent_id": iid, "desired_outcome": bench["question"], "success_criteria": [bench["question"]] if write else ["Answer from repository evidence only"],
               "constraints": [] if write else ["If the repository does not contain the answer, say so (STATUS INSUFFICIENT_EVIDENCE)"]}
-    m = mandates.build_mandate(intent=intent, mission_id=mid, task_id=tid, fingerprint=fp, write=write, verify_cmds=[bench["check"]] if write else [],
+    m = mandates.build_mandate(intent=intent, mission_id=mid, task_id=tid, fingerprint=fp, write=write,
+                               verify_cmds=[bench.get("shown", bench["check"])] if write else [],   # "shown": the verdict check stays hidden
                                lessons=[], timeout_s=settings.run_timeout_s)
     conn.execute("INSERT INTO mandates(mandate_id, task_id, body, digest, created_at) VALUES (?,?,?,?,?)",
                  (m["mandate_id"], tid, db.dumps(m), mandates.digest(m), db.now()))
