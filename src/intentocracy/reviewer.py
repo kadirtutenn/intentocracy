@@ -5,7 +5,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from . import autocompact, db, mandate as mandates, router, verify, workspace
+from . import autocompact, db, mandate as mandates, outindex, router, verify, workspace
 from .adapters import execute
 
 REF = re.compile(r"^\s*`?([\w./@+-]+\.\w+)(?::(\d+)(?:-\d+)?)?")
@@ -63,7 +63,7 @@ def _review_once(conn, settings, *, tried, executor, agents, project, intent, te
     tried.add(reviewer["agent_id"])
     diff = ""
     if changed:
-        diff = workspace._git("diff", "HEAD", cwd=workdir).stdout[:6000]
+        diff = outindex.excerpt(workspace._git("diff", "HEAD", cwd=workdir).stdout, text, 6000)   # was [:6000]: the tail files were silently unseen
     wr = worker_return or {}
     material = (f"MISSION: {text}\nWORKER RESULT: {str(wr.get('RESULT'))[:800]}\nWORKER EVIDENCE: {wr.get('EVIDENCE')}\n"
                 f"CHANGED FILES: {changed[:30]}\n" + (f"DIFF:\n{diff}\n" if diff else "")
