@@ -71,9 +71,13 @@ def _unpack(blob: bytes) -> array:
     return a
 
 
+_dot = getattr(math, "sumprod", None) or (lambda a, b: sum(x * y for x, y in zip(a, b)))   # C speed on Python >= 3.12
+
+
 def _cosine(a, b) -> float:
-    dot = sum(x * y for x, y in zip(a, b))
-    na, nb = math.sqrt(sum(x * x for x in a)), math.sqrt(sum(y * y for y in b))
+    if len(a) != len(b):   # vectors of different models are not comparable
+        return 0.0
+    dot, na, nb = _dot(a, b), math.sqrt(_dot(a, a)), math.sqrt(_dot(b, b))
     return dot / (na * nb) if na and nb else 0.0
 
 

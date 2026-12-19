@@ -9,11 +9,11 @@ explicit versioned weights. Unknown stays unknown.
 import random
 import statistics
 
-from . import db, economics, lanes, priors, routerpolicy
+from . import db, economics, imara, lanes, priors, routerpolicy
 from .adapters import TELEMETRY
 from .mandate import validate
 
-POLICY_VERSION = "router/7"   # /7: busy fallback stays among the leaders (else wait), one merit vote per run; /6: measured speed where AA has none, context-window fit gate; /5: Thompson x AA speed
+POLICY_VERSION = "router/10"   # /10: a budget cut is censored (no merit vote), budget from measured time-to-outcome, selection propensity recorded; /9: the draw is ranked per unit of measured cost (p/c index); /8: cascade for all non-high-risk work + attempt budget that follows the odds; /7: busy fallback stays among the leaders (else wait), one merit vote per run; /6: measured speed where AA has none, context-window fit gate; /5: Thompson x AA speed
 PRIOR = (3.0, 3.0)          # neutral Beta prior, same strength as an AA prior (6): unknown models get no variance edge
 SPEED_WEIGHT = 0.15         # AA output speed scales the sampled merit by 1-w .. 1 (unknown speed: the middle)
 
@@ -37,6 +37,7 @@ DEFAULT_POLICY = {
     "locality_discount": 0.9,
     "exploration_rate": 0.35,   # max share of recent low-risk decisions spent on exploration
     "exploration_window": 20,
+    "tier_cost_step": 3.0,      # cost prior of one tier step (no price is known per tier): a calibration knob, not a measurement
 }
 COST_WEIGHTS = DEFAULT_POLICY["cost_weights"]
 
@@ -192,6 +193,112 @@ def economic_scores(cands: list[dict], weights: dict = COST_WEIGHTS) -> dict[str
     return scores
 
 
+COST_PRIOR_RUNS = 2   # pseudo-runs at the pool median: one expensive run does not condemn an agent, unknown counts as typical
+
+
+def attempt_tokens(conn, agent_id: str, weights: dict) -> list[float]:
+    """Weighted tokens of every finished executor attempt by this agent, accepted or not (a failed attempt is paid for
+    too). ponytail: all buckets pooled, since token appetite is mostly an agent trait; split by bucket once runs allow."""
+    adapter = agent_id.split(":")[0]
+    return [t for (cost,) in conn.execute("SELECT cost FROM runs WHERE agent_id=? AND ended_at IS NOT NULL AND coalesce(mode, '') != 'verification'",
+                                          (agent_id,))
+            if (t := economics._attempt_cost(db.loads(cost) or {}, adapter, weights)) is not None]
+
+
+def relative_costs(conn, agent_ids: list[str], weights: dict) -> dict[str, float]:
+    """Each agent's measured tokens per attempt relative to the pool median (1.0 = typical or unmeasured), shrunk
+    toward it by COST_PRIOR_RUNS."""
+    runs = {a: attempt_tokens(conn, a, weights) for a in agent_ids}
+    pooled = [t for v in runs.values() for t in v]
+    if not pooled or not (med := statistics.median(pooled)):
+        return dict.fromkeys(agent_ids, 1.0)
+    return {a: round((COST_PRIOR_RUNS * med + sum(v)) / ((COST_PRIOR_RUNS + len(v)) * med), 3) for a, v in runs.items()}
+
+
+TYPICAL_SUCCESS_S = 180.0   # cold-start length of a successful run, used until MIN_SAMPLES accepted runs are measured
+
+
+def typical_success_s(conn, tier: int, bucket: str) -> float:
+    """p90 wall time of ACCEPTED runs at this tier: this bucket first, any bucket next, the cold-start default last.
+    ponytail: wall time stands in for tokens (the one budget every runtime can be cut on); cap streamed tokens instead
+    once every adapter reports live usage."""
+    for where, args in (("AND t.bucket=?", (tier, bucket)), ("", (tier,))):
+        v = sorted(r[0] for r in conn.execute(
+            f"""SELECT json_extract(r.cost, '$.wall_time_s') FROM runs r JOIN tasks t ON t.task_id=r.task_id
+                JOIN agents a ON a.agent_id=r.agent_id
+                WHERE r.accepted=1 AND coalesce(json_extract(a.metadata, '$.tier'), 2)=? {where}
+                  AND json_extract(r.cost, '$.wall_time_s') IS NOT NULL""", args))
+        if len(v) >= MIN_SAMPLES:
+            return v[min(len(v) - 1, int(0.9 * len(v)))]
+    return TYPICAL_SUCCESS_S
+
+
+MIN_BUDGET_RUNS = 10     # finished runs at a tier before its measured time-to-outcome replaces the closed-form cold start
+BUDGET_SLACK = 1.1       # the run that set the budget must finish inside it again, not be cut on jitter
+PROPENSITY_DRAWS = 200   # Monte Carlo redraws behind a recorded selection probability (resolution 0.005)
+
+
+def outcome_times(conn, tier: int, bucket: str) -> list[tuple[float, int]]:
+    """(wall seconds, outcome) of finished executor runs at this tier, time-ordered: 1 accepted, 0 rejected, -1 cut by a
+    budget (censored). Same ladder as typical_success_s; [] below MIN_BUDGET_RUNS."""
+    for where, args in (("AND t.bucket=?", (tier, bucket)), ("", (tier,))):
+        v = [(w, -1 if cut else acc) for w, acc, cut in conn.execute(
+            f"""SELECT json_extract(r.cost, '$.wall_time_s'), r.accepted, coalesce(json_extract(r.metadata, '$.budget_cut'), 0)
+                FROM runs r JOIN tasks t ON t.task_id=r.task_id JOIN agents a ON a.agent_id=r.agent_id
+                WHERE r.ended_at IS NOT NULL AND r.accepted IS NOT NULL AND r.mode != 'verification'
+                  AND coalesce(json_extract(a.metadata, '$.tier'), 2)=? {where}
+                  AND json_extract(r.cost, '$.wall_time_s') IS NOT NULL""", args)]
+        if len(v) >= MIN_BUDGET_RUNS:
+            return sorted(v, key=lambda r: (r[0], -r[1]))   # at equal times an outcome precedes a cut
+    return []
+
+
+def attempt_budget(conn, pick: dict, tiers: list[int], bucket: str, step: float) -> tuple[float | None, str] | None:
+    """Seconds an attempt below the top eligible tier may run before it is cut and the work escalates; None at the top,
+    (None, why) when the measured optimum is not to cut. With MIN_BUDGET_RUNS finished runs at the tier, the budget b
+    that minimises expected cost on its measured time-to-outcome (in seconds of the cheap tier):
+        expected_cost(b) = E[min(T, b)] + (1 - F(b)) * C_up,   F(b) = P(accepted by b),   C_up = ratio * typical upper run
+    chosen among the observed accepted times: accepted runs here can take longer than rejected ones, so a cut placed on
+    the odds alone removes the successes first. Cold start (too few runs, or none accepted): a cheap attempt that
+    succeeds (probability p) saves ratio-1 typical runs, one that fails wastes its whole budget:
+        (1-p) * budget = p * (ratio-1) * typical   =>   budget = p/(1-p) * (ratio-1) * typical"""
+    if (up := min((t for t in tiers if t > pick["tier"]), default=None)) is None:
+        return None
+    # note(imara): PENDING replace tier_cost_step with measured price ratio from src/intentocracy/prices.json
+    ratio, runs = step ** (up - pick["tier"]), outcome_times(conn, pick["tier"], bucket)
+    if not any(k == 1 for _, k in runs):
+        typical, p = typical_success_s(conn, pick["tier"], bucket), pick["p_accept"]
+        budget = p / (1 - p) * (ratio - 1) * typical
+        return budget, f"budget {int(budget)}s = {budget / typical:.1f}x a typical {int(typical)}s success (p {p}, tier {up} costs x{ratio:g})"
+    # ponytail: product-limit estimate, one run at a time: a cut leaves the risk set without counting as an outcome, a
+    # rejection is a competing outcome. Pooled over the tier's agents and blind past the longest observed run ("no cut"
+    # is costed as if every run ended by then), and C_up takes the upper tier's p90 success as certain. A budget also
+    # hides every success slower than itself, so it cannot grow back on its own data. Fit per agent and model the
+    # upper tier's own failure odds once runs allow.
+    # note(imara): PENDING explore longer budgets now and then (randomised, propensity logged) so a budget can grow again
+    c_up = ratio * typical_success_s(conn, up, bucket)
+    at_risk, alive, f, spent, prev, best = len(runs), 1.0, 0.0, 0.0, 0.0, None
+    for t, kind in runs:
+        spent, prev = spent + alive * (t - prev), t   # E[min(T, t)] = integral of P(still running)
+        if kind == 1:
+            f += alive / at_risk
+        if kind != -1:
+            alive -= alive / at_risk
+        at_risk -= 1
+        if kind == 1 and (best is None or spent + (1 - f) * c_up < best[0]):
+            best = (spent + (1 - f) * c_up, t * BUDGET_SLACK, f)
+    if spent + (1 - f) * c_up < best[0]:
+        best = (spent + (1 - f) * c_up, None, f)
+    cost, budget, f = best
+    why = (f"budget {int(budget)}s" if budget else "no budget cut") + (
+        f" minimises expected cost on {len(runs)} measured tier-{pick['tier']} runs: {cost:.0f}s with {f:.0%} accepted "
+        f"in time vs {c_up:.0f}s straight to tier {up} (x{ratio:g})")
+    if cost >= c_up:
+        # note(imara): PENDING the cascade gate itself should consume this (skip the cheap tier) once the price table exists
+        why += ", cheap-first not supported by the time data"
+    return budget, why
+
+
 def exploration_share(conn, window: int) -> float:
     """Share of recent low-risk routing decisions that explored. Cold start (no history) explores."""
     rows = conn.execute("""SELECT exploration FROM routing_decisions WHERE json_extract(fingerprint, '$.risk')='low'
@@ -258,6 +365,7 @@ def route(conn, task_id: str, fingerprint: dict, candidates: list[dict], exclude
         sim_by_agent.setdefault(s["agent_id"], {})[s["run_id"]] = s["success"]
     local = local_agents(conn, project_id)
     rng = random.Random(task_id)
+    beta = {}   # agent -> (a, b, speed scale): what a propensity redraw needs
     measured = measured_speeds(conn, bucket)
     cands = []
     for a in candidates:
@@ -266,18 +374,32 @@ def route(conn, task_id: str, fingerprint: dict, candidates: list[dict], exclude
         sp, src = priors.speed(a["agent_id"]), "AA"
         if sp is None and (sp := measured.get(a["agent_id"])) is not None:
             src = "measured"
+        beta[a["agent_id"]] = (m["a"], m["b"], 1 - SPEED_WEIGHT * (1 - (0.5 if sp is None else sp)))
         cands.append({"agent_id": a["agent_id"], "isolation": a["isolation"], "p_accept": round(m["p"], 4),
-                      "sample": round(rng.betavariate(m["a"], m["b"]) * (1 - SPEED_WEIGHT * (1 - (0.5 if sp is None else sp))), 4),
+                      "sample": round(rng.betavariate(m["a"], m["b"]) * beta[a["agent_id"]][2], 4),
                       "aa_speed": None if sp is None else round(sp, 3), "speed_source": None if sp is None else src,
                       "tier": (a.get("metadata") or {}).get("tier", 2), "coverage": coverage(conn, a["agent_id"]),
                       "verified_runs": m["exact"], "similar_evidence": m["similar"],
                       "local": a["agent_id"] in local,
                       "cost": cost_vector(conn, a["agent_id"], bucket, pol["cost_weights"])})
     scores = economic_scores(cands, pol["cost_weights"])
+    rel = relative_costs(conn, [c["agent_id"] for c in cands], pol["cost_weights"])
     for c in cands:
         s = scores[c["agent_id"]]
         c["expected_cost"] = None if s is None else round(s * (pol["locality_discount"] if c["local"] else 1.0), 4)
+        c["rel_cost"] = rel[c["agent_id"]]
 
+    tiers = [c["tier"] for c in cands]   # the whole eligible ladder, before the cascade narrows the pool
+    # cascade: unless the stakes are high, work starts at the cheapest tier that clears the quality floor, on a budget
+    # (attempt_budget), and escalates when it fails. The classifier's complexity gates nothing here: it does not
+    # measure size (docs/EVALUATION.md: AUC 0.485 vs realized diff). A Sovereign cost_weight already steers this.
+    if risk != "high" and pol["cost_weight"] is None:
+        known = [c["expected_cost"] for c in cands if c["expected_cost"] is not None]
+        dead = lambda c: economics.uneconomic(economics.estimate(conn, c["agent_id"], fingerprint, pol["cost_weights"]), None)   # 0 accepted of >= 2 attempts here; a budget cut is not an attempt
+        ok = [c for c in cands if c["p_accept"] >= QUALITY_FLOOR and not (c["expected_cost"] is not None and c["expected_cost"] > min(known))
+              and not dead(c)] or cands   # a cheap agent proved uneconomic does not set the tier
+        if not any(c["similar_evidence"] for c in cands):   # verified similar history on any agent is evidence, not a prior to override
+            cands = [c for c in cands if c["tier"] <= min(c["tier"] for c in ok)]
     top = max(c["p_accept"] for c in cands)
     near = [c for c in cands if c["p_accept"] >= top - EXPLORE_GAP]   # bounded gap: the bottom of the board is never sampled
     if busy and all(c["agent_id"] in busy for c in near):   # decide to wait before any tie-break call or decision row
@@ -285,7 +407,8 @@ def route(conn, task_id: str, fingerprint: dict, candidates: list[dict], exclude
         if not (locked and pin_id not in busy and any(c["agent_id"] == pin_id for c in cands)):
             raise lanes.SlotWait(f"every leader within {EXPLORE_GAP} p_accept of the best is busy")
     # frontier tier is an escalation path, never an exploration target
-    under = [c for c in near if c["verified_runs"] < MIN_SAMPLES and c["tier"] < FRONTIER_TIER and not c["similar_evidence"]]
+    under = [c for c in near if c["verified_runs"] < MIN_SAMPLES and c["tier"] < FRONTIER_TIER and not c["similar_evidence"]
+             and c["rel_cost"] <= economics.UNECONOMIC_FACTOR]   # exploration is not spent on an agent already measured token-hungry
     proven = [c for c in cands if any(sim_by_agent.get(c["agent_id"], {}).get(r) for r in c["similar_evidence"])]
     scoped = economics.in_scope(fingerprint, conn)   # in scope, exploration is the bounded cheap-tier kind only
     exploration = (risk == "low" and not scoped and bool(under) and not proven
@@ -296,8 +419,15 @@ def route(conn, task_id: str, fingerprint: dict, candidates: list[dict], exclude
     if w is None and thompson and risk == "high":   # high risk never explores: best mean merit, then known cost
         rank = lambda c: (-c["p_accept"], c["expected_cost"] if c["expected_cost"] is not None else float("inf"),
                           c["tier"], c["isolation"] != "native", c["agent_id"])
-    elif w is None and thompson:   # unknown cost is not a handicap here (cost-first ranked it last, freezing the incumbent)
-        rank = lambda c: (-c["sample"], -c["p_accept"], c["tier"], c["isolation"] != "native", c["agent_id"])
+    elif w is None and thompson:
+        # least expected cost to the first accepted result = try in order of p/c (the classic search index): the draw
+        # stands for p, c is the agent's measured tokens per attempt times its tier price. Wrong pick (low p), needless
+        # pick (high price) and token-hungry pick (high tokens) all lower the same number. Unknown cost is typical cost,
+        # not a handicap (cost-first ranked it last, freezing the incumbent).
+        low = min(c["tier"] for c in near)
+        for c in near:
+            c["index"] = round(c["sample"] / (c["rel_cost"] * pol["tier_cost_step"] ** (c["tier"] - low)), 4)
+        rank = lambda c: (-c["index"], -c["p_accept"], c["tier"], c["isolation"] != "native", c["agent_id"])
     elif w is None:
         rank = lambda c: (c["expected_cost"] if c["expected_cost"] is not None else float("inf"),
                           -c["p_accept"], c["tier"], c["isolation"] != "native", c["agent_id"])
@@ -307,7 +437,7 @@ def route(conn, task_id: str, fingerprint: dict, candidates: list[dict], exclude
         norm = lambda c: 1.0 if c["expected_cost"] is None else ((c["expected_cost"] - lo) / (hi - lo) if hi > lo else 0.0)
         rank = lambda c: (w * norm(c) + (1 - w) * (1 - c["p_accept"]), c["tier"], c["isolation"] != "native", c["agent_id"])
     econ = _economic(conn, near, proven, fingerprint, pol) if scoped else None
-    tie_note = ""
+    tie_note, drawn = "", None   # drawn: the pool a Thompson draw ranked, when the draw itself made the pick
     if econ:
         pick, why, exploration = econ
     elif exploration:
@@ -317,16 +447,17 @@ def route(conn, task_id: str, fingerprint: dict, candidates: list[dict], exclude
         why = f"exploration: {pick['verified_runs']} verified {bucket} runs < {MIN_SAMPLES} on low-risk work"
     else:
         # a semantically similar task this agent already passed under verification is exploited, not re-sampled
-        pick = min([c for c in qualified if c in proven] or qualified, key=rank)
+        pick = min(pool := [c for c in qualified if c in proven] or qualified, key=rank)
+        drawn = pool if w is None and thompson and risk != "high" else None
         swap = tiebreak and tiebreak(qualified, pick, {a["agent_id"]: a for a in candidates})
         if swap and swap != pick["agent_id"]:        # the decision model's choice (agentrouter: pool or tied scope)
             swap_from = pick["agent_id"]
             pick = next(c for c in qualified if c["agent_id"] == swap)
-            tie_note = f"; decision model chose it over the ranker's {swap_from}"
+            tie_note, drawn = f"; decision model chose it over the ranker's {swap_from}", None
         basis = (f"Sovereign cost blend, expected cost {pick['expected_cost']}" if w is not None
                  else f"cost-first (Thompson off), expected cost {pick['expected_cost']}" if not thompson
                  else "high risk: best mean merit, no sampling" if risk == "high"
-                 else f"Thompson draw {pick['sample']} best of {len(qualified)} qualified"
+                 else f"Thompson draw {pick['sample']} per cost x{pick['rel_cost']} best of {len(qualified)} qualified"
                       + (f" ({pick['speed_source']} speed {pick['aa_speed']})" if pick["aa_speed"] is not None else ""))
         why = f"p_accept {pick['p_accept']} ({pick['verified_runs']} {bucket} runs"
         if pick["similar_evidence"]:
@@ -340,7 +471,7 @@ def route(conn, task_id: str, fingerprint: dict, candidates: list[dict], exclude
                         f"{routerpolicy.PIN_GAP} (add {bucket} to locked_pins to force it)")
                 pin = None
             else:
-                pick, exploration, tie_note = pc, False, ""
+                pick, exploration, tie_note, drawn = pc, False, "", None
                 why = f"pinned by Sovereign policy for {bucket} (p_accept {pc['p_accept']}, cost tier {pc['tier']})"
         else:
             why += f"; pin {pin} ignored: {(excluded or {}).get(pin) or 'not eligible (unhealthy, missing permission/role, or breaker tripped)'}"
@@ -353,17 +484,39 @@ def route(conn, task_id: str, fingerprint: dict, candidates: list[dict], exclude
             raise lanes.SlotWait(f"every leader within {EXPLORE_GAP} p_accept of the best is busy")
         kind = "pinned agent" if pin and pick["agent_id"] == pin else "best"
         why = f"{kind} {pick['agent_id']} busy -> chose {nxt['agent_id']} ({_ordinal(order.index(nxt) + 1)}); p_accept {nxt['p_accept']}"
-        pick, exploration, tie_note = nxt, False, ""
+        pick, exploration, tie_note, drawn = nxt, False, "", None
     if pol["cost_weight"] is not None and not pin:
         why += f"; Sovereign cost_weight {pol['cost_weight']}"
     if pick["local"]:
         why += "; warm on this project"
     why += tie_note
+    # selection probability of every candidate, for off-policy evaluation later: P(ranked first) over redraws from the
+    # same Betas on a stream of their own (the pick and the main rng stream are untouched); any other branch is certain.
+    # ponytail: given this ledger state and no busy leader; an overridden pick (pin, busy, decision model, exploration,
+    # economic) is recorded as certain, log the override's own odds if one ever randomises.
+    for c in cands:
+        c["propensity"] = 0.0
+    if drawn:
+        prng = random.Random(f"{task_id}:propensity")
+        for _ in range(PROPENSITY_DRAWS):
+            redraw = [{**c, "index": round(round(prng.betavariate(*beta[c["agent_id"]][:2]) * beta[c["agent_id"]][2], 4)
+                                           / (c["rel_cost"] * pol["tier_cost_step"] ** (c["tier"] - low)), 4)} for c in drawn]
+            next(c for c in drawn if c["agent_id"] == min(redraw, key=rank)["agent_id"])["propensity"] += 1 / PROPENSITY_DRAWS
+        for c in drawn:
+            c["propensity"] = round(c["propensity"], 4)
+    else:
+        pick["propensity"] = 1.0
+    budget = attempt_budget(conn, pick, tiers, bucket, pol["tier_cost_step"]) if risk != "high" else None
+    if budget:
+        why += f"; {budget[1]}"
     why += f"; {pick['isolation']} isolation; {len(cands)} eligible" + (f", {len(excluded)} excluded" if excluded else "")
 
     shadow = None
     if not scoped and economics.shadow_scope(fingerprint, conn):   # recorded only; the pick above is final
         shadow = economics.shadow_pick(conn, cands, fingerprint, pol["cost_weights"], QUALITY_FLOOR, pick["agent_id"])
+    # lambda rule over the pool the real ranking chose from; recorded only, revocable, never feeds back into the pick
+    lam = imara.shadow_pick(conn, qualified, fingerprint, pick["agent_id"], pol["cost_weights"]) \
+        if db.get_config(conn, "router.imara_shadow", True) else None
 
     decision = {
         "routing_id": db.new_id("rte"), "task_id": task_id, "selected_agent_id": pick["agent_id"],
@@ -377,12 +530,14 @@ def route(conn, task_id: str, fingerprint: dict, candidates: list[dict], exclude
              candidates, rationale, estimated_total_cost, estimated_acceptance_probability, policy_version, created_at)
            VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
         (decision["routing_id"], task_id, pick["agent_id"], None, int(exploration), db.dumps(fingerprint),
-         db.dumps(cands + [{"excluded": excluded or {}}] + ([{"econ_shadow": shadow}] if shadow else [])),
+         db.dumps(cands + [{"excluded": excluded or {}}] + ([{"econ_shadow": shadow}] if shadow else [])
+                  + ([{"imara_shadow": lam}] if lam else [])),
          decision["rationale"], pick["expected_cost"],
          pick["p_accept"], POLICY_VERSION, db.now()),
     )
     conn.commit()
     decision["isolation"] = pick["isolation"]
+    decision["budget_s"] = budget[0] if budget else None
     return decision
 
 
@@ -416,7 +571,8 @@ def route_cached(conn, task_id: str, fingerprint: dict, candidate: dict, wf: dic
     decision = {
         "routing_id": db.new_id("rte"), "task_id": task_id, "selected_agent_id": candidate["agent_id"],
         "shadow_agent_id": None, "exploration": False, "task_fingerprint": fingerprint,
-        "candidates": [{"agent_id": candidate["agent_id"], "p_accept": round(al / (al + be), 4), "verified_runs": n}],
+        "candidates": [{"agent_id": candidate["agent_id"], "p_accept": round(al / (al + be), 4), "verified_runs": n,
+                        "propensity": 1.0}],   # a cache hit is a certain pick
         "rationale": (f"{candidate['agent_id']}: workflow cache hit {wf['signature'][:10]} "
                       f"({wf['successes']} verified successes, similarity {wf['similarity']}); "
                       f"{candidate['isolation']} isolation"),

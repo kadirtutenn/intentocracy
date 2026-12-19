@@ -115,8 +115,12 @@ def agy_models(run) -> list[dict]:
     return [{"id": a, "name": b} for a, _, b in (ln.partition("\t") for ln in (out or "").splitlines()) if b]
 
 
+EFFORT_TIER = {"high": 1, "xhigh": 2}   # reasoning effort multiplies tokens and time: high/xhigh variants cost a tier more
+
+
 def agy_tier(model_id: str) -> int:
-    return 3 if "opus" in model_id else 2 if ("pro" in model_id or "sonnet" in model_id) else 1
+    base = 3 if "opus" in model_id else 2 if ("pro" in model_id or "sonnet" in model_id) else 1
+    return min(3, base + EFFORT_TIER.get(model_id.rsplit("-", 1)[-1], 0))
 
 
 def variants(cli: str, run, env=os.environ, codex_cache: Path = CODEX_CACHE) -> list[tuple[str, str, int]]:
@@ -281,7 +285,8 @@ def prune(conn, days: int = PRUNE_AFTER_DAYS) -> list[str]:
     return gone
 
 
-REPROBE_AFTER_H = 24   # a negative verdict older than this is re-proved: a CLI/provider change must not pin an agent forever
+REPROBE_AFTER_H = 24 * 7   # a negative verdict older than this is re-proved: a CLI/provider change must not pin an agent forever
+#                          (weekly: daily re-proving of ~75 unsubscribed variants meant a probe session every few minutes)
 REPROBE_PER_PASS = 6   # ... a few per pass, so 90 stale variants do not burn quota at once
 
 
@@ -326,7 +331,11 @@ def record_probe(conn, agent_id: str, ok: bool, detail: dict) -> None:
         set_status(conn, agent_id, "healthy", "execution probe succeeded")
     else:
         err = str(detail.get("error") or "probe failed")
-        set_status(conn, agent_id, classify_failure(err), err)
+        status = classify_failure(err)
+        was = conn.execute("SELECT status FROM agents WHERE agent_id=?", (agent_id,)).fetchone()
+        if status == "temporarily_failed" and was and was[0] == "temporarily_failed":
+            status = "unhealthy"  # failed again after the cool-down: not temporary, so it waits for the slow re-prove
+        set_status(conn, agent_id, status, err)
     db.record_event(conn, "registry.probe", probe, agent_id=agent_id)
 
 

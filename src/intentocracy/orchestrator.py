@@ -284,10 +284,16 @@ def _run_once(conn, settings: Settings, text: str, project_path, *, allow_write:
     # reroute: an agent whose own attempt in this chain failed on competence (MODEL) does not get the same task again
     # while another eligible agent exists; a repair of its own defective change is the exception (it starts from it)
     if retry_history and retry_history[-1].get("origin") != "implementation_defect":
-        failed_here = {h["agent_id"] for h in retry_history if h.get("failure_type") in verify.MERIT_FAILURES}
+        lost = [h for h in retry_history if h.get("failure_type") in verify.MERIT_FAILURES or h.get("budget_cut")]
+        failed_here = {h["agent_id"] for h in lost}
         if (rest := [c for c in candidates if c["agent_id"] not in failed_here]) and len(rest) < len(candidates):
             tripped.update({aid: "already failed this intent in this retry chain (MODEL)" for aid in failed_here})
             candidates = rest
+        # cascade: the tier that lost is not tried again with another agent while a higher tier is eligible
+        floor = max((h.get("tier", 0) for h in lost), default=0)
+        if (up := [c for c in candidates if _tier(c) > floor]) and len(up) < len(candidates):
+            tripped.update({c["agent_id"]: f"tier {_tier(c)} already failed this intent: escalating" for c in candidates if c not in up})
+            candidates = up
     if not candidates:
         if attempt > 1:  # inside an autonomous retry the breaker simply ends the chain
             return _block(conn, out, "every eligible agent tripped the identical-failure breaker")
@@ -365,8 +371,10 @@ def _run_once(conn, settings: Settings, text: str, project_path, *, allow_write:
     if may_run and agent["adapter"] == "claude":
         db.record_event(conn, "mandate.worker_verification_admitted", {"commands": may_run, "workdir_isolated": isolated},
                         run_id=run_id, agent_id=agent["agent_id"], mission_id=mission_id, intent_id=intent_id)
-    res = execute(agent, prompt, workdir, write=write, timeout_s=settings.run_timeout_s, run=run,
+    timeout_s = min(settings.run_timeout_s, max(1, int(decision.get("budget_s") or settings.run_timeout_s)))
+    res = execute(agent, prompt, workdir, write=write, timeout_s=timeout_s, run=run,
                   allow=may_run if isolated else ())
+    cut = res.timed_out and timeout_s < settings.run_timeout_s   # the router's budget ended it, not the task's time limit
 
     # --- verification: deterministic first ---
     states.transition(conn, mission_id, "VERIFYING", run_id=run_id)
@@ -384,6 +392,11 @@ def _run_once(conn, settings: Settings, text: str, project_path, *, allow_write:
     require_change = write and fp.mutates and isolated
     failure = verify.attribute(res, worker_return, checks, write=write, changed=changed, authoritative=authoritative,
                                require_change=require_change)
+    if cut:
+        # tried a cheaper tier on a budget and it did not finish: escalate (not ENVIRONMENT, not decomposition). A cut is
+        # a censored observation ("not accepted within budget_s"), never a merit vote: charging it would lower p, shrink
+        # the next budget and cause more cuts
+        failure = "ROUTING"
     strength = _evidence_strength(checks, baseline, weak)
     origin = verify.origin(failure, checks, changed=changed)
     if require_change and not changed and failure == "VERIFICATION" and baseline and baseline["passed"]:
@@ -460,12 +473,14 @@ def _run_once(conn, settings: Settings, text: str, project_path, *, allow_write:
                            usage=?, cost=?, execution_status=?, verification_status=?, acceptance_source=?,
                            metadata=json_set(metadata, '$.branch', ?, '$.changed', ?, '$.checks', json(?),
                            '$.artifacts', json(?), '$.executor_report', ?, '$.acceptance_state', ?,
-                           '$.acceptance_contract_digest', ?, '$.evidence_strength', ?, '$.failure_origin', ?) WHERE run_id=?""",
+                           '$.acceptance_contract_digest', ?, '$.evidence_strength', ?, '$.failure_origin', ?,
+                           '$.budget_s', ?, '$.budget_cut', ?) WHERE run_id=?""",
         (db.now(), "error" if res.error else (status or "unparsed").lower(), res.exit_code,
          None if accepted is None else int(accepted), int(checks is not None), failure, db.dumps(worker_return),
          db.dumps(res.usage), db.dumps(cost), execution, verification, source, branch, len(changed),
          db.dumps(checks_planned), db.dumps(artifacts), status,
-         "pending" if accepted is None else ("accepted" if accepted else "rejected"), contract_digest, strength, origin, run_id),
+         "pending" if accepted is None else ("accepted" if accepted else "rejected"), contract_digest, strength, origin,
+         timeout_s if timeout_s < settings.run_timeout_s else None, int(cut), run_id),   # read by router.outcome_times
     )
     conn.commit()
     ctxtel.observe(conn, run_id, res.usage, run_id=run_id)
@@ -478,6 +493,9 @@ def _run_once(conn, settings: Settings, text: str, project_path, *, allow_write:
     if accepted is False and failure:
         out.evidence = _failure_evidence(run_id, agent["agent_id"], branch, failure, execution, status, worker_return, checks,
                                          esc_unmet, origin=origin, changed=len(changed))
+        out.evidence["tier"] = _tier(agent)
+        if cut:   # a cut at another tier is progress, not the same failure repeating
+            out.evidence.update(budget_cut=True, signature=f"budget-cut:tier{_tier(agent)}")
         db.record_event(conn, "run.autonomous_reject", {k: out.evidence[k] for k in ("failure_type", "signature", "unmet")},
                         run_id=run_id, agent_id=agent["agent_id"], mission_id=mission_id, intent_id=intent_id)
     if accepted is not None and checks is not None:   # verified truth for every shadow/enforce finding that cites this run
@@ -566,6 +584,10 @@ def _escalate(conn, settings, *, executor, agents, project, intent, text, fpd, m
     if rv["accepted"]:
         return True, "independent_verifier", None, []
     return False, "independent_verifier", "MODEL", [f"independent review rejected it: {rv['reason']}"]
+
+
+def _tier(agent: dict) -> int:
+    return (agent.get("metadata") or {}).get("tier", 2)
 
 
 def _failure_evidence(run_id, agent_id, branch, failure, execution, status, worker_return, checks, extra=(), *,
@@ -699,7 +721,7 @@ def run_intent(conn, settings: Settings, text: str, project_path, *, max_attempt
         # a repairable defect is repaired ON the failed attempt's branch (its change is the starting point); anything else restarts from the base
         # a decomposition resumes from its integrated branch: finished subtasks are not redone (ADR-018 phase 2)
         repair = (out.evidence.get("origin") == "implementation_defect" or out.evidence.get("resume")) and out.branch
-        if out.evidence.get("execution") == "timeout" and not kw.get("decompose") and kw.get("depth", 0) < manager.MAX_DEPTH:
+        if out.evidence.get("execution") == "timeout" and not out.evidence.get("budget_cut") and not kw.get("decompose") and kw.get("depth", 0) < manager.MAX_DEPTH:
             # too big for one agent's time budget: another agent on the same whole task would time out too (ADR-018)
             kw = {**kw, "decompose": True}
             db.record_event(conn, "retry.decompose", {"from_run": out.run_id}, mission_id=out.mission_id, intent_id=out.intent_id)

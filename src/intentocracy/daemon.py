@@ -1138,6 +1138,9 @@ class Handler(BaseHTTPRequestHandler):
                     case ["economics", "shadow"]:
                         from . import economics
                         obj = economics.shadow_report(conn)
+                    case ["imara", "shadow"]:
+                        from . import imara
+                        obj = imara.shadow_report(conn)
                     case ["economics", "baseline"]:
                         from . import economics
                         obj = economics.baseline_report(conn)

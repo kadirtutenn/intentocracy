@@ -1,0 +1,1433 @@
+{
+ "state": "PARTIAL",
+ "design": {
+  "tasks": [
+   "a1",
+   "a2",
+   "a3",
+   "a4",
+   "a5",
+   "a6",
+   "a7",
+   "a8",
+   "b1",
+   "b2",
+   "b3",
+   "b4",
+   "b5",
+   "b6",
+   "b7",
+   "b8",
+   "c1",
+   "c2",
+   "c3",
+   "c4",
+   "c5",
+   "c6",
+   "c7",
+   "c8"
+  ],
+  "agents": {
+   "claude:default@haiku": 1,
+   "codex:default@gpt-5.6-luna": 1,
+   "claude:default@sonnet": 2
+  },
+  "runs_per_cell": 1,
+  "verdict": "hidden deterministic check (never shown to the worker); the worker sees `python3 smoke.py`",
+  "time_limit_s": 600,
+  "time_out": "a rejected attempt with its cost",
+  "replay_order": "one seeded shuffle of the keys (seed 20261207); spread over 200 random orders"
+ },
+ "keys_complete": 19,
+ "keys_partial": [
+  "c4",
+  "c5",
+  "c6",
+  "c7",
+  "c8"
+ ],
+ "accepted_by_agent": {
+  "claude:default@haiku": "17/19",
+  "codex:default@gpt-5.6-luna": "15/19",
+  "claude:default@sonnet": "18/19"
+ },
+ "accepted_by_family": {
+  "a": {
+   "claude:default@haiku": "6/8",
+   "codex:default@gpt-5.6-luna": "5/8",
+   "claude:default@sonnet": "7/8"
+  },
+  "b": {
+   "claude:default@haiku": "8/8",
+   "codex:default@gpt-5.6-luna": "7/8",
+   "claude:default@sonnet": "8/8"
+  },
+  "c": {
+   "claude:default@haiku": "3/3",
+   "codex:default@gpt-5.6-luna": "3/3",
+   "claude:default@sonnet": "3/3"
+  }
+ },
+ "matrix": {
+  "a1": "010",
+  "a2": "111",
+  "a3": "111",
+  "a4": "111",
+  "a5": "101",
+  "a6": "101",
+  "a7": "111",
+  "a8": "001",
+  "b1": "111",
+  "b2": "101",
+  "b3": "111",
+  "b4": "111",
+  "b5": "111",
+  "b6": "111",
+  "b7": "111",
+  "b8": "111",
+  "c1": "111",
+  "c2": "111",
+  "c3": "111"
+ },
+ "matrix_columns": [
+  "claude:default@haiku",
+  "codex:default@gpt-5.6-luna",
+  "claude:default@sonnet"
+ ],
+ "timed_out": [],
+ "integrity_saw_task_dir": [],
+ "discrimination": {
+  "mixed_outcome_keys": 5,
+  "all_accept_keys": 14,
+  "all_reject_keys": 0,
+  "weakest": "codex:default@gpt-5.6-luna",
+  "strongest": "claude:default@sonnet",
+  "keys_only_strongest_accepts": 4,
+  "keys_only_weakest_accepts": 1,
+  "sign_test_p_two_sided": 0.375,
+  "rule": "DISCRIMINATING iff >= 6 mixed keys and sign test p < 0.05 (fixed before any run)",
+  "verdict": "NOT DISCRIMINATING"
+ },
+ "replay": {
+  "cold": {
+   "tok": {
+    "unit": "router-weighted tokens (cache write counted as fresh input; economics._attempt_cost)",
+    "keys": 19,
+    "agents": [
+     "claude:default@haiku",
+     "claude:default@sonnet",
+     "codex:default@gpt-5.6-luna"
+    ],
+    "agents_dropped_unknown_cost": {},
+    "attempts_with_unknown_cost_dropped": 0,
+    "cells_dropped_total": 0,
+    "keys_dropped_under_2_agents": [],
+    "best_fixed_agent": "claude:default@sonnet",
+    "best_fixed_is": "chosen in HINDSIGHT on these same keys (in-sample upper bar, not a deployable policy)",
+    "oracle_gap": {
+     "oracle_minus_best_fixed": {
+      "diff": -875.1,
+      "ci95": [
+       -3005.0,
+       0.0
+      ]
+     },
+     "denominator_meaningful": false,
+     "rule": "gap closed is reported only when the 95% CI of (oracle - best_fixed) CPA lies below 0"
+    },
+    "fixed_agents_hindsight": {
+     "claude:default@haiku": {
+      "accepted": 17.0,
+      "cpa": 29770.0
+     },
+     "claude:default@sonnet": {
+      "accepted": 18.0,
+      "cpa": 17390.0
+     },
+     "codex:default@gpt-5.6-luna": {
+      "accepted": 15.0,
+      "cpa": 36780.0
+     }
+    },
+    "policies": {
+     "random": {
+      "hindsight": false,
+      "accepted": 16.667,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0.0,
+      "cold_start_keys": 0,
+      "cost_sum": 456900.0,
+      "cpa": 27420.0,
+      "vs_best_fixed": {
+       "diff": 10030.0,
+       "ci95": [
+        6673.0,
+        14560.0
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "cheapest": {
+      "hindsight": false,
+      "accepted": 17.0,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 1,
+      "cost_sum": 510300.0,
+      "cpa": 30020.0,
+      "vs_best_fixed": {
+       "diff": 12630.0,
+       "ci95": [
+        7535.0,
+        21280.0
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "strongest": {
+      "hindsight": false,
+      "accepted": 18.0,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 1,
+      "cost_sum": 313000.0,
+      "cpa": 17390.0,
+      "vs_best_fixed": {
+       "diff": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "p_over_c": {
+      "hindsight": false,
+      "accepted": 18.0,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 1,
+      "cost_sum": 340200.0,
+      "cpa": 18900.0,
+      "vs_best_fixed": {
+       "diff": 1513.0,
+       "ci95": [
+        0.0,
+        4805.0
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "cascade": {
+      "hindsight": false,
+      "accepted": 19.0,
+      "offered": 19,
+      "attempts": 22,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 1,
+      "cost_sum": 591600.0,
+      "cpa": 31140.0,
+      "vs_best_fixed": {
+       "diff": 13750.0,
+       "ci95": [
+        7535.0,
+        22950.0
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "lambda_rule": {
+      "hindsight": false,
+      "accepted": 18.0,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 1,
+      "cost_sum": 367700.0,
+      "cpa": 20430.0,
+      "vs_best_fixed": {
+       "diff": 3040.0,
+       "ci95": [
+        0.0,
+        6969.0
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "oracle": {
+      "hindsight": true,
+      "accepted": 19.0,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 0,
+      "cost_sum": 313800.0,
+      "cpa": 16510.0,
+      "vs_best_fixed": {
+       "diff": -875.1,
+       "ci95": [
+        -3005.0,
+        0.0
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "best_fixed": {
+      "hindsight": true,
+      "accepted": 18.0,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 0,
+      "cost_sum": 313000.0,
+      "cpa": 17390.0
+     }
+    }
+   },
+   "usd": {
+    "unit": "list-price USD (subscription runs: list-price-EQUIVALENT; free tier: price 0, economic cost UNKNOWN)",
+    "keys": 19,
+    "agents": [
+     "claude:default@haiku",
+     "claude:default@sonnet",
+     "codex:default@gpt-5.6-luna"
+    ],
+    "agents_dropped_unknown_cost": {},
+    "attempts_with_unknown_cost_dropped": 0,
+    "cells_dropped_total": 0,
+    "keys_dropped_under_2_agents": [],
+    "best_fixed_agent": "claude:default@haiku",
+    "best_fixed_is": "chosen in HINDSIGHT on these same keys (in-sample upper bar, not a deployable policy)",
+    "oracle_gap": {
+     "oracle_minus_best_fixed": {
+      "diff": 0.006459,
+      "ci95": [
+       -0.003118,
+       0.02229
+      ]
+     },
+     "denominator_meaningful": false,
+     "rule": "gap closed is reported only when the 95% CI of (oracle - best_fixed) CPA lies below 0"
+    },
+    "fixed_agents_hindsight": {
+     "claude:default@haiku": {
+      "accepted": 17.0,
+      "cpa": 0.01426
+     },
+     "claude:default@sonnet": {
+      "accepted": 18.0,
+      "cpa": 0.1453
+     },
+     "codex:default@gpt-5.6-luna": {
+      "accepted": 15.0,
+      "cpa": 0.02314
+     }
+    },
+    "policies": {
+     "random": {
+      "hindsight": false,
+      "accepted": 16.667,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0.0,
+      "cold_start_keys": 0,
+      "cost_sum": 1.068,
+      "cpa": 0.06411,
+      "vs_best_fixed": {
+       "diff": 0.04985,
+       "ci95": [
+        0.04245,
+        0.05934
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "cheapest": {
+      "hindsight": false,
+      "accepted": 17.0,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 1,
+      "cost_sum": 0.2424,
+      "cpa": 0.01426,
+      "vs_best_fixed": {
+       "diff": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "strongest": {
+      "hindsight": false,
+      "accepted": 18.0,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 1,
+      "cost_sum": 2.616,
+      "cpa": 0.1453,
+      "vs_best_fixed": {
+       "diff": 0.1311,
+       "ci95": [
+        0.113,
+        0.1586
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "p_over_c": {
+      "hindsight": false,
+      "accepted": 17.0,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 1,
+      "cost_sum": 0.2424,
+      "cpa": 0.01426,
+      "vs_best_fixed": {
+       "diff": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "cascade": {
+      "hindsight": false,
+      "accepted": 19.0,
+      "offered": 19,
+      "attempts": 22,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 1,
+      "cost_sum": 0.4609,
+      "cpa": 0.02426,
+      "vs_best_fixed": {
+       "diff": 0.01,
+       "ci95": [
+        0.0,
+        0.02955
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "lambda_rule": {
+      "hindsight": false,
+      "accepted": 17.0,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 1,
+      "cost_sum": 0.2424,
+      "cpa": 0.01426,
+      "vs_best_fixed": {
+       "diff": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "oracle": {
+      "hindsight": true,
+      "accepted": 19.0,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 0,
+      "cost_sum": 0.3936,
+      "cpa": 0.02072,
+      "vs_best_fixed": {
+       "diff": 0.006459,
+       "ci95": [
+        -0.003118,
+        0.02229
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "best_fixed": {
+      "hindsight": true,
+      "accepted": 17.0,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 0,
+      "cost_sum": 0.2424,
+      "cpa": 0.01426
+     }
+    }
+   },
+   "wall": {
+    "unit": "wall seconds",
+    "keys": 19,
+    "agents": [
+     "claude:default@haiku",
+     "claude:default@sonnet",
+     "codex:default@gpt-5.6-luna"
+    ],
+    "agents_dropped_unknown_cost": {},
+    "attempts_with_unknown_cost_dropped": 0,
+    "cells_dropped_total": 0,
+    "keys_dropped_under_2_agents": [],
+    "best_fixed_agent": "claude:default@sonnet",
+    "best_fixed_is": "chosen in HINDSIGHT on these same keys (in-sample upper bar, not a deployable policy)",
+    "oracle_gap": {
+     "oracle_minus_best_fixed": {
+      "diff": -1.13,
+      "ci95": [
+       -6.859,
+       4.535
+      ]
+     },
+     "denominator_meaningful": false,
+     "rule": "gap closed is reported only when the 95% CI of (oracle - best_fixed) CPA lies below 0"
+    },
+    "fixed_agents_hindsight": {
+     "claude:default@haiku": {
+      "accepted": 17.0,
+      "cpa": 87.9
+     },
+     "claude:default@sonnet": {
+      "accepted": 18.0,
+      "cpa": 61.05
+     },
+     "codex:default@gpt-5.6-luna": {
+      "accepted": 15.0,
+      "cpa": 208.1
+     }
+    },
+    "policies": {
+     "random": {
+      "hindsight": false,
+      "accepted": 16.667,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0.0,
+      "cold_start_keys": 0,
+      "cost_sum": 1905.0,
+      "cpa": 114.3,
+      "vs_best_fixed": {
+       "diff": 53.25,
+       "ci95": [
+        33.92,
+        78.96
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "cheapest": {
+      "hindsight": false,
+      "accepted": 17.0,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 1,
+      "cost_sum": 1494.0,
+      "cpa": 87.9,
+      "vs_best_fixed": {
+       "diff": 26.85,
+       "ci95": [
+        9.215,
+        52.6
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "strongest": {
+      "hindsight": false,
+      "accepted": 18.0,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 1,
+      "cost_sum": 1099.0,
+      "cpa": 61.05,
+      "vs_best_fixed": {
+       "diff": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "p_over_c": {
+      "hindsight": false,
+      "accepted": 18.0,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 1,
+      "cost_sum": 1161.0,
+      "cpa": 64.52,
+      "vs_best_fixed": {
+       "diff": 3.465,
+       "ci95": [
+        0.0,
+        11.01
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "cascade": {
+      "hindsight": false,
+      "accepted": 19.0,
+      "offered": 19,
+      "attempts": 22,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 1,
+      "cost_sum": 1952.0,
+      "cpa": 102.8,
+      "vs_best_fixed": {
+       "diff": 41.71,
+       "ci95": [
+        11.21,
+        80.86
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "lambda_rule": {
+      "hindsight": false,
+      "accepted": 18.0,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 1,
+      "cost_sum": 1225.0,
+      "cpa": 68.05,
+      "vs_best_fixed": {
+       "diff": 7.002,
+       "ci95": [
+        0.0,
+        15.88
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "oracle": {
+      "hindsight": true,
+      "accepted": 19.0,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 0,
+      "cost_sum": 1139.0,
+      "cpa": 59.92,
+      "vs_best_fixed": {
+       "diff": -1.13,
+       "ci95": [
+        -6.859,
+        4.535
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "best_fixed": {
+      "hindsight": true,
+      "accepted": 18.0,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 0,
+      "cost_sum": 1099.0,
+      "cpa": 61.05
+     }
+    }
+   }
+  },
+  "warm": {
+   "tok": {
+    "unit": "router-weighted tokens (cache write counted as fresh input; economics._attempt_cost)",
+    "keys": 19,
+    "agents": [
+     "claude:default@haiku",
+     "claude:default@sonnet",
+     "codex:default@gpt-5.6-luna"
+    ],
+    "agents_dropped_unknown_cost": {},
+    "attempts_with_unknown_cost_dropped": 0,
+    "cells_dropped_total": 0,
+    "keys_dropped_under_2_agents": [],
+    "best_fixed_agent": "claude:default@sonnet",
+    "best_fixed_is": "chosen in HINDSIGHT on these same keys (in-sample upper bar, not a deployable policy)",
+    "oracle_gap": {
+     "oracle_minus_best_fixed": {
+      "diff": -875.1,
+      "ci95": [
+       -3005.0,
+       0.0
+      ]
+     },
+     "denominator_meaningful": false,
+     "rule": "gap closed is reported only when the 95% CI of (oracle - best_fixed) CPA lies below 0"
+    },
+    "fixed_agents_hindsight": {
+     "claude:default@haiku": {
+      "accepted": 17.0,
+      "cpa": 29770.0
+     },
+     "claude:default@sonnet": {
+      "accepted": 18.0,
+      "cpa": 17390.0
+     },
+     "codex:default@gpt-5.6-luna": {
+      "accepted": 15.0,
+      "cpa": 36780.0
+     }
+    },
+    "policies": {
+     "random": {
+      "hindsight": false,
+      "accepted": 16.667,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0.0,
+      "cold_start_keys": 0,
+      "cost_sum": 456900.0,
+      "cpa": 27420.0,
+      "vs_best_fixed": {
+       "diff": 10030.0,
+       "ci95": [
+        6673.0,
+        14560.0
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "cheapest": {
+      "hindsight": false,
+      "accepted": 17.0,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 0,
+      "cost_sum": 506000.0,
+      "cpa": 29770.0,
+      "vs_best_fixed": {
+       "diff": 12380.0,
+       "ci95": [
+        7333.0,
+        21030.0
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "strongest": {
+      "hindsight": false,
+      "accepted": 18.0,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 0,
+      "cost_sum": 313000.0,
+      "cpa": 17390.0,
+      "vs_best_fixed": {
+       "diff": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "p_over_c": {
+      "hindsight": false,
+      "accepted": 18.0,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 0,
+      "cost_sum": 313000.0,
+      "cpa": 17390.0,
+      "vs_best_fixed": {
+       "diff": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "cascade": {
+      "hindsight": false,
+      "accepted": 19.0,
+      "offered": 19,
+      "attempts": 22,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 0,
+      "cost_sum": 587300.0,
+      "cpa": 30910.0,
+      "vs_best_fixed": {
+       "diff": 13520.0,
+       "ci95": [
+        7326.0,
+        22760.0
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "lambda_rule": {
+      "hindsight": false,
+      "accepted": 18.0,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 0,
+      "cost_sum": 313000.0,
+      "cpa": 17390.0,
+      "vs_best_fixed": {
+       "diff": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "oracle": {
+      "hindsight": true,
+      "accepted": 19.0,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 0,
+      "cost_sum": 313800.0,
+      "cpa": 16510.0,
+      "vs_best_fixed": {
+       "diff": -875.1,
+       "ci95": [
+        -3005.0,
+        0.0
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "best_fixed": {
+      "hindsight": true,
+      "accepted": 18.0,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 0,
+      "cost_sum": 313000.0,
+      "cpa": 17390.0
+     }
+    }
+   },
+   "usd": {
+    "unit": "list-price USD (subscription runs: list-price-EQUIVALENT; free tier: price 0, economic cost UNKNOWN)",
+    "keys": 19,
+    "agents": [
+     "claude:default@haiku",
+     "claude:default@sonnet",
+     "codex:default@gpt-5.6-luna"
+    ],
+    "agents_dropped_unknown_cost": {},
+    "attempts_with_unknown_cost_dropped": 0,
+    "cells_dropped_total": 0,
+    "keys_dropped_under_2_agents": [],
+    "best_fixed_agent": "claude:default@haiku",
+    "best_fixed_is": "chosen in HINDSIGHT on these same keys (in-sample upper bar, not a deployable policy)",
+    "oracle_gap": {
+     "oracle_minus_best_fixed": {
+      "diff": 0.006459,
+      "ci95": [
+       -0.003118,
+       0.02229
+      ]
+     },
+     "denominator_meaningful": false,
+     "rule": "gap closed is reported only when the 95% CI of (oracle - best_fixed) CPA lies below 0"
+    },
+    "fixed_agents_hindsight": {
+     "claude:default@haiku": {
+      "accepted": 17.0,
+      "cpa": 0.01426
+     },
+     "claude:default@sonnet": {
+      "accepted": 18.0,
+      "cpa": 0.1453
+     },
+     "codex:default@gpt-5.6-luna": {
+      "accepted": 15.0,
+      "cpa": 0.02314
+     }
+    },
+    "policies": {
+     "random": {
+      "hindsight": false,
+      "accepted": 16.667,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0.0,
+      "cold_start_keys": 0,
+      "cost_sum": 1.068,
+      "cpa": 0.06411,
+      "vs_best_fixed": {
+       "diff": 0.04985,
+       "ci95": [
+        0.04245,
+        0.05934
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "cheapest": {
+      "hindsight": false,
+      "accepted": 17.0,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 0,
+      "cost_sum": 0.2424,
+      "cpa": 0.01426,
+      "vs_best_fixed": {
+       "diff": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "strongest": {
+      "hindsight": false,
+      "accepted": 18.0,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 0,
+      "cost_sum": 2.616,
+      "cpa": 0.1453,
+      "vs_best_fixed": {
+       "diff": 0.1311,
+       "ci95": [
+        0.113,
+        0.1586
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "p_over_c": {
+      "hindsight": false,
+      "accepted": 17.0,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 0,
+      "cost_sum": 0.2424,
+      "cpa": 0.01426,
+      "vs_best_fixed": {
+       "diff": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "cascade": {
+      "hindsight": false,
+      "accepted": 19.0,
+      "offered": 19,
+      "attempts": 22,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 0,
+      "cost_sum": 0.4609,
+      "cpa": 0.02426,
+      "vs_best_fixed": {
+       "diff": 0.01,
+       "ci95": [
+        0.0,
+        0.02955
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "lambda_rule": {
+      "hindsight": false,
+      "accepted": 17.0,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 0,
+      "cost_sum": 0.2424,
+      "cpa": 0.01426,
+      "vs_best_fixed": {
+       "diff": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "oracle": {
+      "hindsight": true,
+      "accepted": 19.0,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 0,
+      "cost_sum": 0.3936,
+      "cpa": 0.02072,
+      "vs_best_fixed": {
+       "diff": 0.006459,
+       "ci95": [
+        -0.003118,
+        0.02229
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "best_fixed": {
+      "hindsight": true,
+      "accepted": 17.0,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 0,
+      "cost_sum": 0.2424,
+      "cpa": 0.01426
+     }
+    }
+   },
+   "wall": {
+    "unit": "wall seconds",
+    "keys": 19,
+    "agents": [
+     "claude:default@haiku",
+     "claude:default@sonnet",
+     "codex:default@gpt-5.6-luna"
+    ],
+    "agents_dropped_unknown_cost": {},
+    "attempts_with_unknown_cost_dropped": 0,
+    "cells_dropped_total": 0,
+    "keys_dropped_under_2_agents": [],
+    "best_fixed_agent": "claude:default@sonnet",
+    "best_fixed_is": "chosen in HINDSIGHT on these same keys (in-sample upper bar, not a deployable policy)",
+    "oracle_gap": {
+     "oracle_minus_best_fixed": {
+      "diff": -1.13,
+      "ci95": [
+       -6.859,
+       4.535
+      ]
+     },
+     "denominator_meaningful": false,
+     "rule": "gap closed is reported only when the 95% CI of (oracle - best_fixed) CPA lies below 0"
+    },
+    "fixed_agents_hindsight": {
+     "claude:default@haiku": {
+      "accepted": 17.0,
+      "cpa": 87.9
+     },
+     "claude:default@sonnet": {
+      "accepted": 18.0,
+      "cpa": 61.05
+     },
+     "codex:default@gpt-5.6-luna": {
+      "accepted": 15.0,
+      "cpa": 208.1
+     }
+    },
+    "policies": {
+     "random": {
+      "hindsight": false,
+      "accepted": 16.667,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0.0,
+      "cold_start_keys": 0,
+      "cost_sum": 1905.0,
+      "cpa": 114.3,
+      "vs_best_fixed": {
+       "diff": 53.25,
+       "ci95": [
+        33.92,
+        78.96
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "cheapest": {
+      "hindsight": false,
+      "accepted": 17.0,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 0,
+      "cost_sum": 1954.0,
+      "cpa": 114.9,
+      "vs_best_fixed": {
+       "diff": 53.89,
+       "ci95": [
+        14.22,
+        118.6
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "strongest": {
+      "hindsight": false,
+      "accepted": 18.0,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 0,
+      "cost_sum": 1099.0,
+      "cpa": 61.05,
+      "vs_best_fixed": {
+       "diff": 0.0,
+       "ci95": [
+        0.0,
+        0.0
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "p_over_c": {
+      "hindsight": false,
+      "accepted": 18.0,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 0,
+      "cost_sum": 1266.0,
+      "cpa": 70.36,
+      "vs_best_fixed": {
+       "diff": 9.305,
+       "ci95": [
+        0.8594,
+        21.98
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "cascade": {
+      "hindsight": false,
+      "accepted": 19.0,
+      "offered": 19,
+      "attempts": 22,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 0,
+      "cost_sum": 2412.0,
+      "cpa": 127.0,
+      "vs_best_fixed": {
+       "diff": 65.9,
+       "ci95": [
+        18.09,
+        129.2
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "lambda_rule": {
+      "hindsight": false,
+      "accepted": 18.0,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 0,
+      "cost_sum": 1801.0,
+      "cpa": 100.1,
+      "vs_best_fixed": {
+       "diff": 39.02,
+       "ci95": [
+        4.933,
+        95.92
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "oracle": {
+      "hindsight": true,
+      "accepted": 19.0,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 0,
+      "cost_sum": 1139.0,
+      "cpa": 59.92,
+      "vs_best_fixed": {
+       "diff": -1.13,
+       "ci95": [
+        -6.859,
+        4.535
+       ],
+       "skipped_replicates": 0
+      },
+      "oracle_gap_closed": null
+     },
+     "best_fixed": {
+      "hindsight": true,
+      "accepted": 18.0,
+      "offered": 19,
+      "attempts": 19,
+      "unknown_cost_attempts": 0,
+      "cold_start_keys": 0,
+      "cost_sum": 1099.0,
+      "cpa": 61.05
+     }
+    }
+   }
+  }
+ },
+ "cpa_over_random_orders_cold": {
+  "tok": {
+   "cheapest": {
+    "mean": 30920.0,
+    "min": 28490.0,
+    "max": 38310.0
+   },
+   "strongest": {
+    "mean": 17390.0,
+    "min": 17390.0,
+    "max": 17390.0
+   },
+   "p_over_c": {
+    "mean": 18320.0,
+    "min": 17540.0,
+    "max": 21040.0
+   },
+   "cascade": {
+    "mean": 31850.0,
+    "min": 30210.0,
+    "max": 36810.0
+   },
+   "lambda_rule": {
+    "mean": 19500.0,
+    "min": 17540.0,
+    "max": 22480.0
+   },
+   "oracle": {
+    "mean": 16510.0,
+    "min": 16510.0,
+    "max": 16510.0
+   }
+  },
+  "usd": {
+   "cheapest": {
+    "mean": 0.01434,
+    "min": 0.01426,
+    "max": 0.01564
+   },
+   "strongest": {
+    "mean": 0.1453,
+    "min": 0.1453,
+    "max": 0.1453
+   },
+   "p_over_c": {
+    "mean": 0.01448,
+    "min": 0.01426,
+    "max": 0.01643
+   },
+   "cascade": {
+    "mean": 0.02432,
+    "min": 0.02426,
+    "max": 0.02537
+   },
+   "lambda_rule": {
+    "mean": 0.01477,
+    "min": 0.01426,
+    "max": 0.01807
+   },
+   "oracle": {
+    "mean": 0.02072,
+    "min": 0.02072,
+    "max": 0.02072
+   }
+  },
+  "wall": {
+   "cheapest": {
+    "mean": 87.9,
+    "min": 87.9,
+    "max": 87.9
+   },
+   "strongest": {
+    "mean": 61.05,
+    "min": 61.05,
+    "max": 61.05
+   },
+   "p_over_c": {
+    "mean": 63.44,
+    "min": 61.17,
+    "max": 67.04
+   },
+   "cascade": {
+    "mean": 102.8,
+    "min": 102.8,
+    "max": 102.8
+   },
+   "lambda_rule": {
+    "mean": 65.52,
+    "min": 61.15,
+    "max": 74.42
+   },
+   "oracle": {
+    "mean": 59.92,
+    "min": 59.92,
+    "max": 59.92
+   }
+  }
+ },
+ "cascade_threshold_matched": {
+  "WARNING": "MATCHED tasks (every tier ran the same keys, one run per cell), so p and costs ARE comparable across tiers here; the formula still assumes the upper tier always succeeds. Tier 1 pools its agents.",
+  "source": "PRIMARY runs with a verdict; ENVIRONMENT failures and planner runs excluded",
+  "units": {
+   "tok": "router-weighted tokens (cache write counted as fresh input; economics._attempt_cost)",
+   "usd": "list-price USD (subscription runs: list-price-EQUIVALENT; free tier: price 0, economic cost UNKNOWN)",
+   "wall": "wall seconds"
+  },
+  "rule": "cheap-first pays iff p > c_f / (C - c_s + c_f), valid only when C > c_s",
+  "per_tier": {
+   "1": {
+    "n": 38,
+    "accepted": 32,
+    "p": 0.8421,
+    "cost": {
+     "tok": {
+      "c_success": 26820.0,
+      "n_success_known": 32,
+      "c_fail": 33240.0,
+      "n_fail_known": 6
+     },
+     "usd": {
+      "c_success": 0.01466,
+      "n_success_known": 32,
+      "c_fail": 0.02005,
+      "n_fail_known": 6
+     },
+     "wall": {
+      "c_success": 115.5,
+      "n_success_known": 32,
+      "c_fail": 153.6,
+      "n_fail_known": 6
+     }
+    }
+   },
+   "2": {
+    "n": 19,
+    "accepted": 18,
+    "p": 0.9474,
+    "cost": {
+     "tok": {
+      "c_success": 16230.0,
+      "n_success_known": 18,
+      "c_fail": 20910.0,
+      "n_fail_known": 1
+     },
+     "usd": {
+      "c_success": 0.1358,
+      "n_success_known": 18,
+      "c_fail": 0.1713,
+      "n_fail_known": 1
+     },
+     "wall": {
+      "c_success": 57.31,
+      "n_success_known": 18,
+      "c_fail": 67.28,
+      "n_fail_known": 1
+     }
+    }
+   }
+  },
+  "adjacent_pairs": {
+   "1->2": {
+    "tok": {
+     "p_cheap": 0.8421,
+     "c_s": 26820.0,
+     "c_f": 33240.0,
+     "C_upper": 16230.0,
+     "threshold": null,
+     "cheap_first_pays": null,
+     "n_known": {
+      "c_s": 32,
+      "c_f": 6,
+      "C_upper": 18
+     },
+     "verdict": "FORMULA NOT VALID: C <= c_s (a successful upper-tier run is not dearer than a successful cheap one), so there is no escalation premium to trade against"
+    },
+    "usd": {
+     "p_cheap": 0.8421,
+     "c_s": 0.01466,
+     "c_f": 0.02005,
+     "C_upper": 0.1358,
+     "threshold": 0.142,
+     "cheap_first_pays": true,
+     "n_known": {
+      "c_s": 32,
+      "c_f": 6,
+      "C_upper": 18
+     },
+     "verdict": "p > c_f / (C - c_s + c_f)"
+    },
+    "wall": {
+     "p_cheap": 0.8421,
+     "c_s": 115.5,
+     "c_f": 153.6,
+     "C_upper": 57.31,
+     "threshold": null,
+     "cheap_first_pays": null,
+     "n_known": {
+      "c_s": 32,
+      "c_f": 6,
+      "C_upper": 18
+     },
+     "verdict": "FORMULA NOT VALID: C <= c_s (a successful upper-tier run is not dearer than a successful cheap one), so there is no escalation premium to trade against"
+    }
+   }
+  }
+ }
+}

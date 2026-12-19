@@ -1,0 +1,111 @@
+{
+ "source": "PRIMARY runs with a verdict; ENVIRONMENT failures and planner runs excluded; wall_time_s",
+ "read": "accepted.share_killed_by_cut_s = share of ACCEPTED runs a hard time cut would have killed (the cost of the cut); rejected.share_killed_by_cut_s = share of rejected runs it would have stopped early (the gain)",
+ "WARNING": "small n per tier; tiers ran different tasks; percentiles are nearest-rank on the raw sample",
+ "per_tier": {
+  "1": {
+   "accepted": {
+    "n": 49,
+    "p10": 16.47,
+    "p50": 156.9,
+    "p90": 610.1,
+    "max": 856.4,
+    "share_killed_by_cut_s": {
+     "180": 0.469,
+     "360": 0.163,
+     "610": 0.102
+    }
+   },
+   "rejected": {
+    "n": 33,
+    "p10": 0.6,
+    "p50": 101.8,
+    "p90": 547.8,
+    "max": 859.7,
+    "share_killed_by_cut_s": {
+     "180": 0.333,
+     "360": 0.182,
+     "610": 0.0303
+    }
+   }
+  },
+  "2": {
+   "accepted": {
+    "n": 11,
+    "p10": 6.976,
+    "p50": 25.42,
+    "p90": 125.5,
+    "max": 222.7,
+    "share_killed_by_cut_s": {
+     "180": 0.0909,
+     "360": 0.0,
+     "610": 0.0
+    }
+   },
+   "rejected": {
+    "n": 6,
+    "p10": 7.301,
+    "p50": 73.45,
+    "p90": 327.2,
+    "max": 327.2,
+    "share_killed_by_cut_s": {
+     "180": 0.167,
+     "360": 0.0,
+     "610": 0.0
+    }
+   }
+  },
+  "3": {
+   "accepted": {
+    "n": 10,
+    "p10": 30.85,
+    "p50": 195.3,
+    "p90": 341.4,
+    "max": 341.4,
+    "share_killed_by_cut_s": {
+     "180": 0.5,
+     "360": 0.0,
+     "610": 0.0
+    }
+   },
+   "rejected": {
+    "n": 5,
+    "p10": 9.042,
+    "p50": 49.06,
+    "p90": 475.6,
+    "max": 475.6,
+    "share_killed_by_cut_s": {
+     "180": 0.2,
+     "360": 0.2,
+     "610": 0.0
+    }
+   }
+  },
+  "all": {
+   "accepted": {
+    "n": 70,
+    "p10": 12.61,
+    "p50": 150.6,
+    "p90": 485.6,
+    "max": 856.4,
+    "share_killed_by_cut_s": {
+     "180": 0.414,
+     "360": 0.114,
+     "610": 0.0714
+    }
+   },
+   "rejected": {
+    "n": 44,
+    "p10": 0.626,
+    "p50": 73.45,
+    "p90": 483.4,
+    "max": 859.7,
+    "share_killed_by_cut_s": {
+     "180": 0.295,
+     "360": 0.159,
+     "610": 0.0227
+    }
+   }
+  }
+ }
+}
