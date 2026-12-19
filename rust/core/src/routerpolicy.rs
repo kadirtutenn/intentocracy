@@ -447,9 +447,10 @@ pub fn overview(conn: &Connection, board: &[Value]) -> Result<Value> {
         m("economic", "Economic routing (S work)", "scorer", "economics.py",
           "Low-risk small implementation work is routed on expected cost per accepted outcome with bounded cheap-tier exploration.",
           &["cost evidence"], &["pick"], on("router.economic")?, false),
-        m("agentrouter", "Agent tie-break", "tie-break", "agentrouter.py",
-          "Ollaya is asked only to separate candidates the ranker cannot tell apart; shadow by default.",
-          &["tied candidates"], &["pick or abstain"], plane::mode(conn, "agent_router")? != "off", false),
+        m("agentrouter", "Agent decision model", "decision model", "agentrouter.py",
+          "Ollaya chooses the agent from the qualified pool, seeing each candidate's measured evidence; a 20% holdout keeps \
+           the Thompson ranker as the control arm so the gap is measured. Shadow records, enforce applies.",
+          &["qualified candidates", "measured evidence"], &["agent"], plane::mode(conn, "agent_router")? != "off", false),
         m("execrouter", "Execution effort", "escalation", "execrouter.py",
           "Chooses reasoning effort per attempt and escalates after failed verification, with a holdout control arm.",
           &["complexity", "failure nature"], &["effort"], true, false),
