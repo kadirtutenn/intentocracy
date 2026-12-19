@@ -208,7 +208,7 @@ def test_expired_provider_key_is_unavailable_not_an_unexplained_error():
 
 
 def test_second_temporary_probe_failure_stops_the_15_minute_retry(conn, codex_cache):
-    registry.discover(conn)
+    registry.discover(conn, which_of("agy"), fake_run, {}, codex_cache)
     registry.record_probe(conn, "agy:default@default", False, {"error": "Model is unavailable."})
     registry.record_probe(conn, "agy:default@default", False, {"error": "Model is unavailable."})
     st = conn.execute("SELECT status FROM agents WHERE agent_id='agy:default@default'").fetchone()[0]
