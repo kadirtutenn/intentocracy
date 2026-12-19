@@ -462,6 +462,11 @@ pub fn overview(conn: &Connection, board: &[Value]) -> Result<Value> {
         m("shadow_econ", "Economic shadow (M work)", "evidence", "economics.py",
           "Records what economic routing would have picked on medium-risk work; never applied (ADR-013).",
           &["cost evidence"], &["econ_shadow"], on("router.economic_shadow")?, false),
+        m("acceptance_router", "Acceptance authority", "router", "acceptrouter.py",
+          "For results the evidence left open: auto, independent reviewer or the Sovereign, by expected cost plus the loss of \
+           a wrong acceptance. Auto-accept needs a threshold certified on a random audit sample (>= 5%, a gate rule).",
+          &["verified merit", "audited verdicts", "review cost"], &["authority", "audit draw"],
+          plane::mode(conn, "acceptance_router")? != "off", false),
         m("verification", "Verification gate", "safety gate", "verify.py",
           "Deterministic checks decide acceptance; only verified outcomes count for merit.", &["checks", "worker result"], &["accepted", "merit evidence"], true, false),
     ];
