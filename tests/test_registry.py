@@ -205,3 +205,11 @@ def test_expired_provider_key_is_unavailable_not_an_unexplained_error():
     out = json.dumps({"type": "error", "error": {"type": "provider.auth", "message": "This API key has expired."}})
     assert adapters.ADAPTERS["opencode"].extract(out, None)[2] == "This API key has expired."
     assert registry.classify_failure("This API key has expired.") == "quota_unavailable"
+
+
+def test_second_temporary_probe_failure_stops_the_15_minute_retry(conn, codex_cache):
+    registry.discover(conn)
+    registry.record_probe(conn, "agy:default@default", False, {"error": "Model is unavailable."})
+    registry.record_probe(conn, "agy:default@default", False, {"error": "Model is unavailable."})
+    st = conn.execute("SELECT status FROM agents WHERE agent_id='agy:default@default'").fetchone()[0]
+    assert st == "unhealthy"

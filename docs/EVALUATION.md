@@ -115,3 +115,10 @@ Accepted wall time, all tiers: p50 150.6 s, p90 485.6 s. A 180 s cold-start budg
 | list-price-equivalent USD | 0.0036 | 0.0020 | -44% |
 8/8 pairs lower in tokens (exact sign test p 0.0078). "Outcomes unchanged" is INCONCLUSIVE: acceptance is at ceiling and harder tasks are untested. Tool-call count is not measurable from the CLI JSON.
 
+
+## Memory benchmark (2026-12-19, `evals/memory/run.py`; summary of every lever in `docs/EVIDENCE.md`)
+Copy of the historical ledger's memory (749 live documents, local 768-d embeddings), no paid model call.
+- Quality, 150 locally generated questions: MRR@10 fts 0.752, vector 0.708, hybrid 0.750. Hybrid minus FTS -0.002 (paired bootstrap 95% CI [-0.032, 0.027]): **the vector side adds nothing measurable over FTS here.** Titles (n=336) are at ceiling; repeated requests n=12, descriptive only.
+- Speed: FTS p50 0.41 ms; hybrid store cost p50 40.2 -> 13.0 ms after `_cosine` moved to `math.sumprod` (ranking identical 40/40). The vector scan is linear: 326 ms at 20,000 synthetic documents (1,009 ms before), FTS 4 ms.
+- Tokens: 468 per mandate at the production budget against 164,954 of live memory (0.28%); bounded as memory grows. A bound against carrying memory whole, not a measured saving in worker runs.
+- Not measured: whether recalled memory changes acceptance.
