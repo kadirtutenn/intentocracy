@@ -24,7 +24,7 @@ use crate::workspace::{self, Project};
 use crate::{autocompact, breakers, champions, context, ctxtel, drift, gates, ingress, intent as intents, manager, ollaya, outadmit,
             registry, reviewer, routerpolicy, security, skills as skillmod, states, swarm, workflows};
 use regex::Regex;
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 use std::cell::OnceCell;
@@ -222,6 +222,23 @@ fn agent_ids(c: &[Value]) -> Vec<String> {
 
 // ---- the spine ---------------------------------------------------------------------------------------------------------
 
+/// The goal and fingerprint a follow-up continues: the parent's compiled goal, never its authority.
+fn parent_work(conn: &Connection, mission_id: &str) -> Result<Option<(String, Fingerprint)>> {
+    let row: Option<(String, Option<String>)> = conn
+        .prepare_cached("SELECT i.desired_outcome, t.fingerprint FROM missions m JOIN intents i ON i.intent_id=m.intent_id
+                         JOIN tasks t ON t.mission_id=m.mission_id WHERE m.mission_id=? ORDER BY t.created_at LIMIT 1")?
+        .query_row([mission_id], |r| Ok((r.get(0)?, r.get(1)?)))
+        .optional()?;
+    let Some((goal, Some(f))) = row else { return Ok(None) };
+    let f = db::loads(Some(&f))?.unwrap_or(Value::Null);
+    let confidence = f["confidence"].as_object().map(|m| m.iter().filter_map(|(k, v)| Some((k.clone(), v.as_f64()?))).collect()).unwrap_or_default();
+    Ok(Some((goal, Fingerprint {
+        bucket: py_str(&f["bucket"]), risk: py_str(&f["risk"]), complexity: f["complexity"].as_i64().unwrap_or(1),
+        mutates: security::truthy(&f["mutates"]), needs_repository: f["needs_repository"].as_bool(),
+        degraded: security::truthy(&f["degraded"]), sources: [("all".to_string(), format!("follow_up:{mission_id}"))].into(), confidence,
+    })))
+}
+
 fn run_once(conn: &Connection, env: &Env, text: &str, project_path: Option<&str>, o: &Opts) -> Result<Outcome> {
     let t_start = Instant::now();
     let settings = env.settings;
@@ -263,6 +280,14 @@ fn run_once(conn: &Connection, env: &Env, text: &str, project_path: Option<&str>
     } else {
         classify::classify(conn, text, consult.as_ref().map(|c| c as &classify::Consult), Some(&intent_id))?
     };
+    let mut goal_text = text.to_string();
+    let mut inherited = false;
+    if let Some(f) = nz(&o.follow_up_of).filter(|_| o.planned.is_none() && !fp.sources.values().any(|s| s == "rule")) {
+        // the text names no task of its own ("approved", "continue"): it continues the parent's work, never widens it
+        if let Some((g, pf)) = parent_work(conn, f)? {
+            (goal_text, fp, inherited) = (g, pf, true);
+        }
+    }
     let mut read_only = o.read_only;
     let re_requested = nz(&o.re_target).is_some() || RE_REQUESTED.is_match(text);
     if re_requested {
@@ -272,7 +297,7 @@ fn run_once(conn: &Connection, env: &Env, text: &str, project_path: Option<&str>
         fp.sources.insert("bucket".into(), "rule".into());
     }
     let fpd = fp.to_value();
-    let intent = intents::create_intent(conn, &intent_id, text, &fp.risk, &project, &explicit_checks)?;
+    let intent = intents::create_intent(conn, &intent_id, text, &fp.risk, &project, &explicit_checks, Some(&goal_text))?;
 
     let t = db::now();
     let mission_id = o.mission_id.clone().unwrap_or_else(|| db::new_id("mis"));
@@ -287,7 +312,7 @@ fn run_once(conn: &Connection, env: &Env, text: &str, project_path: Option<&str>
     if let Some(f) = nz(&o.follow_up_of) {
         // a new mission linked to the prior one; the prior mission and its mandate are never modified
         conn.execute("UPDATE missions SET follow_up_of=? WHERE mission_id=?", params![f, mission_id])?;
-        ev(conn, "intent.follow_up", json!({"follow_up_of": f}), &refs)?;
+        ev(conn, "intent.follow_up", json!({"follow_up_of": f, "inherits_goal": inherited}), &refs)?;
     }
     if let Some(origin) = nz(&o.origin) {
         conn.execute("UPDATE intents SET origin=? WHERE intent_id=?", params![origin, intent_id])?;
@@ -462,7 +487,7 @@ fn run_once(conn: &Connection, env: &Env, text: &str, project_path: Option<&str>
         c["tokens_estimate"] = json!(c["tokens_estimate"].as_i64().unwrap_or(0) + plane::est_tokens(&json!(carried)));
         c
     } else {
-        let mut co = context::CompileOpts::new(text, &project);
+        let mut co = context::CompileOpts::new(&goal_text, &project);
         co.embedder = env.embedder;
         co.ollaya = env.ollaya.clone();
         co.intent_id = Some(&intent_id);
@@ -515,7 +540,7 @@ fn run_once(conn: &Connection, env: &Env, text: &str, project_path: Option<&str>
     }
     extra.extend(list("skill_fragments").iter().map(|f| tagged("skill", f)));
     extra.extend(list("notes").iter().map(|n| tagged("knowledge", n)));
-    extra.extend(ingress::context(conn, nz(&o.follow_up_of), &o.artifact_refs)?);
+    extra.extend(ingress::context(conn, nz(&o.follow_up_of), &o.artifact_refs, !inherited)?);
     if let Some(h) = o.retry_history.last().filter(|h| !matches!(h["failure_type"].as_str(), Some("ENVIRONMENT" | "TOOL"))) {
         let _ = h;
         extra.push(json!({"type": "retry", "text": retry_text(&o.retry_history)}));
@@ -967,7 +992,7 @@ fn already_satisfied(conn: &Connection, settings: &Settings, text: &str, project
     }
     let fp = classify::classify(conn, text, None, Some(intent_id))?; // deterministic: no model call
     let fpd = fp.to_value();
-    intents::create_intent(conn, intent_id, text, &fp.risk, project, checks)?;
+    intents::create_intent(conn, intent_id, text, &fp.risk, project, checks, None)?;
     let t = db::now();
     let mission_id = mission_id.map(String::from).unwrap_or_else(|| db::new_id("mis"));
     conn.execute("INSERT INTO missions(mission_id, intent_id, project_id, state, parent_mission_id, created_at, updated_at)

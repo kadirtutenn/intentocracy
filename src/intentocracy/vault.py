@@ -69,7 +69,9 @@ def index_notes(conn, embedder=None) -> int:
 def notes_for(conn, text: str, *, embedder=None, k: int = 2, max_chars: int = skills.MAX_FRAGMENT) -> list[dict]:
     """Relevant notes as [{name, text}], each body read lazily and cut to MAX_FRAGMENT (and to what is left of `max_chars`)."""
     r = root(conn)
-    if r is None or not db.get_config(conn, "vault.notes", True):   # revocable: config vault.notes=false
+    if r is None or not db.get_config(conn, "vault.notes", False):
+        # opt-in (config vault.notes=true): measured on the live vault, the top note was off-topic for most tasks
+        # (similarity to the task barely above the corpus median), so notes cost tokens and mislead by default
         return []
     out, left = [], max_chars
     for h in memory.search(conn, text, embedder=embedder, k=k, max_chars=40_000, entity_types=["vault_note"]):

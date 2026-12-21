@@ -8,6 +8,8 @@ def test_blocked_ack_and_resolve(plane, tmp_path):
     s, pl, c = plane
     proj = git_repo(tmp_path / "proj")
     out = c.post("/intents", {"text": "fix the bug in app.py", "project": str(proj), "wait": True})
+    assert out["state"] != "BLOCKED"   # every agent writes by default
+    out = c.post("/intents", {"text": "fix the bug in app.py", "project": str(proj), "allow_write": False, "wait": True})
     assert out["state"] == "BLOCKED"
     mid = out["mission_id"]
     ap = c.get("/approvals")
@@ -21,23 +23,6 @@ def test_blocked_ack_and_resolve(plane, tmp_path):
     pl.done[r2["job_id"]].wait(10)
 
 from tests.test_daemon import plane  # noqa: F401
-
-
-def test_resolve_grants_write_only_for_a_write_authority_gate(plane, tmp_path, monkeypatch):
-    from tests.test_daemon import git_repo
-    from intentocracy import breakers
-    s, pl, c = plane
-    budget = {"why": "daily token budget exhausted (test)"}
-    monkeypatch.setattr(breakers, "budget_exhausted", lambda conn, mid=None: budget["why"])   # spend gate, not write
-    out = c.post("/intents", {"text": "explain app.py", "project": str(git_repo(tmp_path / "p")), "wait": True})
-    assert out["state"] == "BLOCKED" and "budget" in out["message"]
-    budget["why"] = None
-    seen = []
-    real = pl.submit
-    pl.submit = lambda body: seen.append(body) or real(body)
-    r = c.post(f"/missions/{out['mission_id']}/resolve", {})
-    pl.done[r["job_id"]].wait(10)
-    assert seen and seen[0]["allow_write"] is False
 
 
 def test_grant_with_capabilities_unblocks_privileged_gate(plane, tmp_path):

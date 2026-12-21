@@ -1,0 +1,177 @@
+{
+ "WARNING": "SELECTION BIAS: tiers ran DIFFERENT, UNMATCHED tasks chosen by the logging router (harder work was sent up). p and costs are not comparable across tiers; this is arithmetic on observational means, not evidence that a cascade would pay. The formula also assumes the upper tier always succeeds.",
+ "source": "PRIMARY runs with a verdict; ENVIRONMENT failures and planner runs excluded",
+ "units": {
+  "tok": "router-weighted tokens (cache write counted as fresh input; economics._attempt_cost)",
+  "usd": "list-price USD (subscription runs: list-price-EQUIVALENT; free tier: price 0, economic cost UNKNOWN)",
+  "wall": "wall seconds"
+ },
+ "rule": "cheap-first pays iff p > c_f / (C - c_s + c_f), valid only when C > c_s",
+ "per_tier": {
+  "1": {
+   "n": 82,
+   "accepted": 49,
+   "p": 0.5976,
+   "cost": {
+    "tok": {
+     "c_success": 92930.0,
+     "n_success_known": 30,
+     "c_fail": 64440.0,
+     "n_fail_known": 14
+    },
+    "usd": {
+     "c_success": 0.0004785,
+     "n_success_known": 15,
+     "c_fail": 0.01736,
+     "n_fail_known": 8
+    },
+    "wall": {
+     "c_success": 230.0,
+     "n_success_known": 49,
+     "c_fail": 171.0,
+     "n_fail_known": 33
+    }
+   }
+  },
+  "2": {
+   "n": 17,
+   "accepted": 11,
+   "p": 0.6471,
+   "cost": {
+    "tok": {
+     "c_success": 26640.0,
+     "n_success_known": 11,
+     "c_fail": 27650.0,
+     "n_fail_known": 5
+    },
+    "usd": {
+     "c_success": 0.1328,
+     "n_success_known": 10,
+     "c_fail": 0.1575,
+     "n_fail_known": 5
+    },
+    "wall": {
+     "c_success": 54.21,
+     "n_success_known": 11,
+     "c_fail": 91.34,
+     "n_fail_known": 6
+    }
+   }
+  },
+  "3": {
+   "n": 15,
+   "accepted": 10,
+   "p": 0.6667,
+   "cost": {
+    "tok": {
+     "c_success": 111600.0,
+     "n_success_known": 10,
+     "c_fail": 70760.0,
+     "n_fail_known": 3
+    },
+    "usd": {
+     "c_success": 1.408,
+     "n_success_known": 10,
+     "c_fail": 0.9135,
+     "n_fail_known": 3
+    },
+    "wall": {
+     "c_success": 172.7,
+     "n_success_known": 10,
+     "c_fail": 128.0,
+     "n_fail_known": 5
+    }
+   }
+  }
+ },
+ "adjacent_pairs": {
+  "1->2": {
+   "tok": {
+    "p_cheap": 0.5976,
+    "c_s": 92930.0,
+    "c_f": 64440.0,
+    "C_upper": 26640.0,
+    "threshold": null,
+    "cheap_first_pays": null,
+    "n_known": {
+     "c_s": 30,
+     "c_f": 14,
+     "C_upper": 11
+    },
+    "verdict": "FORMULA NOT VALID: C <= c_s (a successful upper-tier run is not dearer than a successful cheap one), so there is no escalation premium to trade against"
+   },
+   "usd": {
+    "p_cheap": 0.5976,
+    "c_s": 0.0004785,
+    "c_f": 0.01736,
+    "C_upper": 0.1328,
+    "threshold": 0.116,
+    "cheap_first_pays": true,
+    "n_known": {
+     "c_s": 15,
+     "c_f": 8,
+     "C_upper": 10
+    },
+    "verdict": "p > c_f / (C - c_s + c_f)"
+   },
+   "wall": {
+    "p_cheap": 0.5976,
+    "c_s": 230.0,
+    "c_f": 171.0,
+    "C_upper": 54.21,
+    "threshold": null,
+    "cheap_first_pays": null,
+    "n_known": {
+     "c_s": 49,
+     "c_f": 33,
+     "C_upper": 11
+    },
+    "verdict": "FORMULA NOT VALID: C <= c_s (a successful upper-tier run is not dearer than a successful cheap one), so there is no escalation premium to trade against"
+   }
+  },
+  "2->3": {
+   "tok": {
+    "p_cheap": 0.6471,
+    "c_s": 26640.0,
+    "c_f": 27650.0,
+    "C_upper": 111600.0,
+    "threshold": 0.2455,
+    "cheap_first_pays": true,
+    "n_known": {
+     "c_s": 11,
+     "c_f": 5,
+     "C_upper": 10
+    },
+    "verdict": "p > c_f / (C - c_s + c_f)"
+   },
+   "usd": {
+    "p_cheap": 0.6471,
+    "c_s": 0.1328,
+    "c_f": 0.1575,
+    "C_upper": 1.408,
+    "threshold": 0.1099,
+    "cheap_first_pays": true,
+    "n_known": {
+     "c_s": 10,
+     "c_f": 5,
+     "C_upper": 10
+    },
+    "verdict": "p > c_f / (C - c_s + c_f)"
+   },
+   "wall": {
+    "p_cheap": 0.6471,
+    "c_s": 54.21,
+    "c_f": 91.34,
+    "C_upper": 172.7,
+    "threshold": 0.4353,
+    "cheap_first_pays": true,
+    "n_known": {
+     "c_s": 11,
+     "c_f": 6,
+     "C_upper": 10
+    },
+    "verdict": "p > c_f / (C - c_s + c_f)"
+   }
+  }
+ }
+}

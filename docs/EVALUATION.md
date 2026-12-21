@@ -65,3 +65,60 @@ Complete block (every agent ran every key, nothing imputed): 7 executors (agy de
 | oracle per key | 32/32 | 12.7 | 71.1k (token oracle) |
 - **Headroom is near zero on this suite:** oracle accepts nothing the best static agent misses (gap 0); cost headroom is 2% in wall time and 16% in tokens. Even a perfect agent router could not move the result here, so the router's earlier loss to the best static agent says nothing about routing in general: the suite has no routing signal.
 - Consequence: the agent-choice claim needs a suite where agents disagree on acceptance (target 40-70% per agent). The same oracle-gap measure applies to every other decision layer (effort, skills, context slice, tool-output admission): each gets its own oracle over its own action set before any router for it is claimed to help.
+
+## Where the tokens go, and what was changed (2026-12-07)
+Ledger (33 runs): output is 2-6% of a run's raw tokens; the rest is context re-sent on every model call. The mandate we compile is 1.1-1.8k tokens (`run.brief`); a runtime's first request is ~15k (opencode) and its fixed system prompt plus tool definitions ride on every call. Tokens per run on the same task spread 31k-240k across tier-1 agents.
+- **Claude tool set** (`adapters.CLAUDE_TOOLS`): same two tasks through `adapters.execute`, haiku, n=1 each. Write task 89.4k -> 28.9k tokens (3 calls both), read task 60.9k -> 19.2k (2 calls both): -68% tokens, -54%/-58% list-price estimate, both accepted outputs identical in substance. `--exclude-dynamic-system-prompt-sections` changed nothing measurable and is not used. opencode and codex are not reduced (no verified flag).
+- **Router /8, /9**: non-high-risk work starts at the cheapest tier clearing the quality floor on a budget `p/(1-p) * (ratio-1) * typical success time`, a cut escalates a tier (never the same tier again, never a decomposition), and candidates are ranked by Thompson draw per unit of measured cost (tokens per attempt, cache writes counted as fresh input, times tier price). On a copy of the ledger (300 simulated write decisions per risk level) the index's picks cost 1-2% fewer weighted tokens per attempt than the cost-blind draw: small, because the eligible pool was four agents of similar measured cost, and in-sample. An earlier 47% was an artifact of cache writes being counted as free.
+- **Negative, kept: no pre-routing size signal** (`evals/sizing/context_signal.py`). Features on the PARENT tree of each commit, no model call: files containing a task term (spread), files containing two (focus), files named in the task, text length. Seven repos, 477 commits, S vs M/L: pooled AUC spread 0.553, focus 0.524, named 0.479, length 0.482; per repo 0.30-0.57 (this repo 0.72-0.81 on n=20, not counted). Below the 0.65 bar set above. Size stays a thing measured during the run (the budget cut) and after it (the realized diff); commit subjects are terse, so repeat this on real intents once the ledger holds >= 300 with realized diffs.
+
+
+_Correction (2026-12-07, later):_ the 1-2% in-sample figure above is a null result: on the replay base below no policy is distinguishable from another. The router/8 cold-start budget (180 s based) would have cut close to half of the work that was going to be accepted (time cuts below); the earlier "tier-1 success p90 148 s" is not reproduced on the historical ledger.
+
+## Replay base on the historical ledger (2026-12-07, `evals/replay/`)
+Dataset: `~/hilren-livetest-backup/dot-intentocracy/intentocracy.db` read-only (614 runs, 153 primary, 387 merit votes, 157 routing decisions, 2026-10-09..11-15). The live DB is fresh since 2026-12-04 (36 runs), so router/8 and /9 were calibrated on it only. Complete block: 7 agents x 31 keys (agy flash-medium has 31, not 32).
+- **Negative: the block is acceptance-saturated** (29-31 of 31 per agent). Cheapest, p/c, cascade and the lambda rule pick the same agent (haiku) on every key, which is also the hindsight best fixed agent.
+- Tokens CPA: 10,770 weighted tokens per accepted for all of them; oracle 9,732 (gap CI [-1546, -561]); no policy closes any of it.
+- USD comparison is degenerate (free-tier agent has list price 0). 195 of 278 agy runs have no fresh-input count, so 4 agy agents drop out of token/USD comparisons.
+- Conclusion: no routing policy can be distinguished on existing data. A suite with real failures and tiers 2-4 is the precondition for any routing claim.
+
+## Cascade threshold on primary runs (observational, unmatched tasks, selection bias)
+| tier | acceptance | n |
+|---|---|---|
+| 1 | 0.598 | 82 |
+| 2 | 0.647 | 17 |
+| 3 | 0.667 | 15 |
+- Tier 1->2: the formula p > c_f/(C - c_s + c_f) is not valid in tokens (C 26.6k <= c_s 92.9k) nor in wall time (C 54 s <= c_s 230 s): in the measured units the upper tier was already cheaper. In USD it "pays", but c_s is known for 15 of 49 successes, mostly free-tier zeros.
+- Tier 2->3 "pays" in all three units on 5-11 runs.
+
+## Time cuts on tier-1 primary runs (49 accepted, 33 rejected)
+| cut | accepted killed | rejected stopped |
+|---|---|---|
+| 180 s | 46.9% | 33.3% |
+| 360 s | 16.3% | 18.2% |
+| 610 s | 10.2% | 3.0% |
+Accepted wall time, all tiers: p50 150.6 s, p90 485.6 s. A 180 s cold-start budget would have cut close to half of the work that was going to be accepted.
+
+## router/10 and the lambda-rule shadow: recorded, not evaluated
+- A budget cut is a right-censored observation (no merit vote, not an attempt for `economics.estimate`/`uneconomic`); metadata carries `budget_s`, `budget_cut`. With >= 10 finished runs at the tier the budget minimises expected cost on the measured time-to-outcome; the closed form stays the cold start. Each candidate carries a logged `propensity`.
+- Lambda-rule shadow (`GET /imara/shadow`): recorded beside each routed decision, never applied. Historical ledger: 73 of 117 primary attempts have a known token cost (lambda ~106,848 weighted tokens), 36 a known USD cost (lambda ~0.83 USD), 16 of 21 agents unranked in USD. Replay: ties cheapest in tokens on 31/31 keys.
+- No improvement is claimed for either. Known limits: a budget cannot grow back on its own data; ratio from `tier_cost_step` 3.0; C_up uses the upper tier's p90 success as certain.
+
+## Claude tool set replication (2026-12-07, `evals/toolset/`)
+8 keys x 2 arms, haiku, 16 worker runs, isolated home. Replaces the n=1 claim above.
+| metric | before | after | change |
+|---|---|---|---|
+| accepted | 8/8 | 8/8 | - |
+| raw tokens per accepted | 102,748 | 35,247 | -65.7% |
+| router-weighted tokens | 9,642 | 4,534 | -53.0% |
+| wall (s) | 15.95 | 15.10 | -5.3%, INCONCLUSIVE (Wilcoxon p 0.25) |
+| list-price-equivalent USD | 0.0036 | 0.0020 | -44% |
+8/8 pairs lower in tokens (exact sign test p 0.0078). "Outcomes unchanged" is INCONCLUSIVE: acceptance is at ceiling and harder tasks are untested. Tool-call count is not measurable from the CLI JSON.
+
+
+## Memory benchmark (2026-12-19, `evals/memory/run.py`; summary of every lever in `docs/EVIDENCE.md`)
+Copy of the historical ledger's memory (749 live documents, local 768-d embeddings), no paid model call.
+- Quality, 150 locally generated questions: MRR@10 fts 0.752, vector 0.708, hybrid 0.750. Hybrid minus FTS -0.002 (paired bootstrap 95% CI [-0.032, 0.027]): **the vector side adds nothing measurable over FTS here.** Titles (n=336) are at ceiling; repeated requests n=12, descriptive only.
+- Speed: FTS p50 0.41 ms; hybrid store cost p50 40.2 -> 13.0 ms after `_cosine` moved to `math.sumprod` (ranking identical 40/40). The vector scan is linear: 326 ms at 20,000 synthetic documents (1,009 ms before), FTS 4 ms.
+- Tokens: 468 per mandate at the production budget against 164,954 of live memory (0.28%); bounded as memory grows. A bound against carrying memory whole, not a measured saving in worker runs.
+- Not measured: whether recalled memory changes acceptance.

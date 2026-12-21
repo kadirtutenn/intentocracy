@@ -187,3 +187,19 @@ def test_baseline_report_pairs_keys_without_lookahead_or_imputation(conn):
     assert r["static"][CHEAP]["tokens_per_accepted"] < r["static"][STRONG]["tokens_per_accepted"]
     assert r["evidence"]["no_evidence_keys"] >= 3       # first keys have < MIN_N prior runs: no look-ahead
     assert r["evidence"]["keys"] + r["evidence"]["no_evidence_keys"] == 6
+
+
+def test_cache_writes_are_paid_input_not_free():
+    base = {"input_fresh_tokens": 10, "output_tokens": 100, "cache_read_tokens": 0}
+    assert economics._attempt_cost({**base, "cache_write_tokens": 8000}, "claude", W) == economics._attempt_cost(base, "claude", W) + W["input_fresh_tokens"] * 8000
+
+
+def test_budget_cuts_are_not_attempts_and_never_make_an_agent_uneconomic(conn):
+    setup_agents(conn)
+    for _ in range(3):   # the router ended these runs; the agent did not fail them
+        rid = obs(conn, CHEAP, False, 5000, 0, failure="ROUTING")
+        conn.execute("UPDATE runs SET metadata=json_set(metadata, '$.budget_cut', 1) WHERE run_id=?", (rid,))
+    est = economics.estimate(conn, CHEAP, FP, W)
+    assert est["n"] == 0 and economics.uneconomic(est, None) is None
+    history(conn, CHEAP, 0, 2, 5000)   # real rejections still count
+    assert economics.uneconomic(economics.estimate(conn, CHEAP, FP, W), None)

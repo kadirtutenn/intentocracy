@@ -1,0 +1,992 @@
+{
+ "ledger": {
+  "runs_with_verdict": 600,
+  "evidence_runs": 436,
+  "primary_evidence_runs": 114,
+  "first_run": "2026-10-09T15:08:43.260495Z",
+  "last_run": "2026-11-15T22:27:17.133135Z"
+ },
+ "method": {
+  "statistical_unit": "benchmark key",
+  "cpa": "SUM(cost of all attempts) / COUNT(accepted keys)",
+  "no_look_ahead": "estimates use only runs that ended before the key's first run",
+  "bootstrap": "paired over keys, 2000 replicates, percentile 95% CI, seed 20261207",
+  "decide_and_score": "each policy decides on estimates in the unit it is scored in",
+  "hindsight": [
+   "oracle",
+   "best_fixed"
+  ],
+  "prior": "Beta(1,1)"
+ },
+ "blocks": {
+  "complete": {
+   "what": "every kept agent ran every kept key (fixed agent defined): the headline block",
+   "by_unit": {
+    "tok": {
+     "unit": "router-weighted tokens (cache write counted as fresh input; economics._attempt_cost)",
+     "keys": 31,
+     "agents": [
+      "claude:default@haiku",
+      "codex:default@gpt-5.6-luna",
+      "opencode:build@opencode/big-pickle"
+     ],
+     "agents_dropped_unknown_cost": {
+      "agy:default@default": 31,
+      "agy:default@gemini-3.8-flash-high": 31,
+      "agy:default@gemini-3.8-flash-low": 31,
+      "agy:default@gemini-3.8-flash-medium": 31
+     },
+     "attempts_with_unknown_cost_dropped": 124,
+     "cells_dropped_total": 124,
+     "keys_dropped_under_2_agents": [],
+     "best_fixed_agent": "claude:default@haiku",
+     "best_fixed_is": "chosen in HINDSIGHT on these same keys (in-sample upper bar, not a deployable policy)",
+     "oracle_gap": {
+      "oracle_minus_best_fixed": {
+       "diff": -1039.0,
+       "ci95": [
+        -1546.0,
+        -561.3
+       ]
+      },
+      "denominator_meaningful": true,
+      "rule": "gap closed is reported only when the 95% CI of (oracle - best_fixed) CPA lies below 0"
+     },
+     "fixed_agents_hindsight": {
+      "claude:default@haiku": {
+       "accepted": 31.0,
+       "cpa": 10770.0
+      },
+      "codex:default@gpt-5.6-luna": {
+       "accepted": 31.0,
+       "cpa": 11520.0
+      },
+      "opencode:build@opencode/big-pickle": {
+       "accepted": 29.0,
+       "cpa": 21730.0
+      }
+     },
+     "policies": {
+      "random": {
+       "hindsight": false,
+       "accepted": 30.333,
+       "offered": 31,
+       "attempts": 31,
+       "unknown_cost_attempts": 0.0,
+       "cold_start_keys": 0,
+       "cost_sum": 440400.0,
+       "cpa": 14520.0,
+       "vs_best_fixed": {
+        "diff": 3747.0,
+        "ci95": [
+         2513.0,
+         5186.0
+        ],
+        "skipped_replicates": 0
+       },
+       "oracle_gap_closed": -3.61
+      },
+      "cheapest": {
+       "hindsight": false,
+       "accepted": 31.0,
+       "offered": 31,
+       "attempts": 31,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 0,
+       "cost_sum": 333900.0,
+       "cpa": 10770.0,
+       "vs_best_fixed": {
+        "diff": 0.0,
+        "ci95": [
+         0.0,
+         0.0
+        ],
+        "skipped_replicates": 0
+       },
+       "oracle_gap_closed": 0.0
+      },
+      "strongest": {
+       "hindsight": false,
+       "accepted": 31.0,
+       "offered": 31,
+       "attempts": 31,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 0,
+       "cost_sum": 334500.0,
+       "cpa": 10790.0,
+       "vs_best_fixed": {
+        "diff": 18.14,
+        "ci95": [
+         -182.2,
+         257.3
+        ],
+        "skipped_replicates": 0
+       },
+       "oracle_gap_closed": -0.0175
+      },
+      "p_over_c": {
+       "hindsight": false,
+       "accepted": 31.0,
+       "offered": 31,
+       "attempts": 31,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 0,
+       "cost_sum": 333900.0,
+       "cpa": 10770.0,
+       "vs_best_fixed": {
+        "diff": 0.0,
+        "ci95": [
+         0.0,
+         0.0
+        ],
+        "skipped_replicates": 0
+       },
+       "oracle_gap_closed": 0.0
+      },
+      "cascade": {
+       "hindsight": false,
+       "accepted": 31.0,
+       "offered": 31,
+       "attempts": 31,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 0,
+       "cost_sum": 333900.0,
+       "cpa": 10770.0,
+       "vs_best_fixed": {
+        "diff": 0.0,
+        "ci95": [
+         0.0,
+         0.0
+        ],
+        "skipped_replicates": 0
+       },
+       "oracle_gap_closed": 0.0
+      },
+      "lambda_rule": {
+       "hindsight": false,
+       "accepted": 31.0,
+       "offered": 31,
+       "attempts": 31,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 0,
+       "cost_sum": 333900.0,
+       "cpa": 10770.0,
+       "vs_best_fixed": {
+        "diff": 0.0,
+        "ci95": [
+         0.0,
+         0.0
+        ],
+        "skipped_replicates": 0
+       },
+       "oracle_gap_closed": 0.0
+      },
+      "oracle": {
+       "hindsight": true,
+       "accepted": 31.0,
+       "offered": 31,
+       "attempts": 31,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 0,
+       "cost_sum": 301700.0,
+       "cpa": 9732.0,
+       "vs_best_fixed": {
+        "diff": -1039.0,
+        "ci95": [
+         -1546.0,
+         -561.3
+        ],
+        "skipped_replicates": 0
+       },
+       "oracle_gap_closed": null
+      },
+      "best_fixed": {
+       "hindsight": true,
+       "accepted": 31.0,
+       "offered": 31,
+       "attempts": 31,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 0,
+       "cost_sum": 333900.0,
+       "cpa": 10770.0
+      }
+     }
+    },
+    "usd": {
+     "unit": "list-price USD (subscription runs: list-price-EQUIVALENT; free tier: price 0, economic cost UNKNOWN)",
+     "keys": 31,
+     "agents": [
+      "claude:default@haiku",
+      "codex:default@gpt-5.6-luna",
+      "opencode:build@opencode/big-pickle"
+     ],
+     "agents_dropped_unknown_cost": {
+      "agy:default@default": 31,
+      "agy:default@gemini-3.8-flash-high": 31,
+      "agy:default@gemini-3.8-flash-low": 31,
+      "agy:default@gemini-3.8-flash-medium": 31
+     },
+     "attempts_with_unknown_cost_dropped": 124,
+     "cells_dropped_total": 124,
+     "keys_dropped_under_2_agents": [],
+     "best_fixed_agent": "opencode:build@opencode/big-pickle",
+     "best_fixed_is": "chosen in HINDSIGHT on these same keys (in-sample upper bar, not a deployable policy)",
+     "oracle_gap": {
+      "oracle_minus_best_fixed": {
+       "diff": 0.0002414,
+       "ci95": [
+        0.0,
+        0.0006275
+       ]
+      },
+      "denominator_meaningful": false,
+      "rule": "gap closed is reported only when the 95% CI of (oracle - best_fixed) CPA lies below 0"
+     },
+     "fixed_agents_hindsight": {
+      "claude:default@haiku": {
+       "accepted": 31.0,
+       "cpa": 0.003814
+      },
+      "codex:default@gpt-5.6-luna": {
+       "accepted": 31.0,
+       "cpa": 0.006007
+      },
+      "opencode:build@opencode/big-pickle": {
+       "accepted": 29.0,
+       "cpa": 0.0
+      }
+     },
+     "policies": {
+      "random": {
+       "hindsight": false,
+       "accepted": 30.333,
+       "offered": 31,
+       "attempts": 31,
+       "unknown_cost_attempts": 0.0,
+       "cold_start_keys": 0,
+       "cost_sum": 0.1015,
+       "cpa": 0.003345,
+       "vs_best_fixed": {
+        "diff": 0.003345,
+        "ci95": [
+         0.003057,
+         0.003695
+        ],
+        "skipped_replicates": 0
+       },
+       "oracle_gap_closed": null
+      },
+      "cheapest": {
+       "hindsight": false,
+       "accepted": 29.0,
+       "offered": 31,
+       "attempts": 31,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 0,
+       "cost_sum": 0.0,
+       "cpa": 0.0,
+       "vs_best_fixed": {
+        "diff": 0.0,
+        "ci95": [
+         0.0,
+         0.0
+        ],
+        "skipped_replicates": 0
+       },
+       "oracle_gap_closed": null
+      },
+      "strongest": {
+       "hindsight": false,
+       "accepted": 31.0,
+       "offered": 31,
+       "attempts": 31,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 0,
+       "cost_sum": 0.1263,
+       "cpa": 0.004075,
+       "vs_best_fixed": {
+        "diff": 0.004075,
+        "ci95": [
+         0.003715,
+         0.004462
+        ],
+        "skipped_replicates": 0
+       },
+       "oracle_gap_closed": null
+      },
+      "p_over_c": {
+       "hindsight": false,
+       "accepted": 29.0,
+       "offered": 31,
+       "attempts": 31,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 0,
+       "cost_sum": 0.0,
+       "cpa": 0.0,
+       "vs_best_fixed": {
+        "diff": 0.0,
+        "ci95": [
+         0.0,
+         0.0
+        ],
+        "skipped_replicates": 0
+       },
+       "oracle_gap_closed": null
+      },
+      "cascade": {
+       "hindsight": false,
+       "accepted": 31.0,
+       "offered": 31,
+       "attempts": 33,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 0,
+       "cost_sum": 0.007483,
+       "cpa": 0.0002414,
+       "vs_best_fixed": {
+        "diff": 0.0002414,
+        "ci95": [
+         0.0,
+         0.0006275
+        ],
+        "skipped_replicates": 0
+       },
+       "oracle_gap_closed": null
+      },
+      "lambda_rule": {
+       "hindsight": false,
+       "accepted": 31.0,
+       "offered": 31,
+       "attempts": 31,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 0,
+       "cost_sum": 0.1182,
+       "cpa": 0.003814,
+       "vs_best_fixed": {
+        "diff": 0.003814,
+        "ci95": [
+         0.003516,
+         0.004141
+        ],
+        "skipped_replicates": 0
+       },
+       "oracle_gap_closed": null
+      },
+      "oracle": {
+       "hindsight": true,
+       "accepted": 31.0,
+       "offered": 31,
+       "attempts": 31,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 0,
+       "cost_sum": 0.007483,
+       "cpa": 0.0002414,
+       "vs_best_fixed": {
+        "diff": 0.0002414,
+        "ci95": [
+         0.0,
+         0.0006275
+        ],
+        "skipped_replicates": 0
+       },
+       "oracle_gap_closed": null
+      },
+      "best_fixed": {
+       "hindsight": true,
+       "accepted": 29.0,
+       "offered": 31,
+       "attempts": 31,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 0,
+       "cost_sum": 0.0,
+       "cpa": 0.0
+      }
+     }
+    },
+    "wall": {
+     "unit": "wall seconds",
+     "keys": 31,
+     "agents": [
+      "agy:default@default",
+      "agy:default@gemini-3.8-flash-high",
+      "agy:default@gemini-3.8-flash-low",
+      "agy:default@gemini-3.8-flash-medium",
+      "claude:default@haiku",
+      "codex:default@gpt-5.6-luna",
+      "opencode:build@opencode/big-pickle"
+     ],
+     "agents_dropped_unknown_cost": {},
+     "attempts_with_unknown_cost_dropped": 0,
+     "cells_dropped_total": 0,
+     "keys_dropped_under_2_agents": [],
+     "best_fixed_agent": "codex:default@gpt-5.6-luna",
+     "best_fixed_is": "chosen in HINDSIGHT on these same keys (in-sample upper bar, not a deployable policy)",
+     "oracle_gap": {
+      "oracle_minus_best_fixed": {
+       "diff": -0.3297,
+       "ci95": [
+        -0.9234,
+        0.0
+       ]
+      },
+      "denominator_meaningful": false,
+      "rule": "gap closed is reported only when the 95% CI of (oracle - best_fixed) CPA lies below 0"
+     },
+     "fixed_agents_hindsight": {
+      "agy:default@default": {
+       "accepted": 31.0,
+       "cpa": 56.22
+      },
+      "agy:default@gemini-3.8-flash-high": {
+       "accepted": 31.0,
+       "cpa": 55.48
+      },
+      "agy:default@gemini-3.8-flash-low": {
+       "accepted": 31.0,
+       "cpa": 26.14
+      },
+      "agy:default@gemini-3.8-flash-medium": {
+       "accepted": 31.0,
+       "cpa": 37.87
+      },
+      "claude:default@haiku": {
+       "accepted": 31.0,
+       "cpa": 20.2
+      },
+      "codex:default@gpt-5.6-luna": {
+       "accepted": 31.0,
+       "cpa": 13.05
+      },
+      "opencode:build@opencode/big-pickle": {
+       "accepted": 29.0,
+       "cpa": 40.51
+      }
+     },
+     "policies": {
+      "random": {
+       "hindsight": false,
+       "accepted": 30.714,
+       "offered": 31,
+       "attempts": 31,
+       "unknown_cost_attempts": 0.0,
+       "cold_start_keys": 0,
+       "cost_sum": 1093.0,
+       "cpa": 35.59,
+       "vs_best_fixed": {
+        "diff": 22.54,
+        "ci95": [
+         18.89,
+         27.12
+        ],
+        "skipped_replicates": 0
+       },
+       "oracle_gap_closed": null
+      },
+      "cheapest": {
+       "hindsight": false,
+       "accepted": 31.0,
+       "offered": 31,
+       "attempts": 31,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 0,
+       "cost_sum": 409.5,
+       "cpa": 13.21,
+       "vs_best_fixed": {
+        "diff": 0.1585,
+        "ci95": [
+         -0.04716,
+         0.458
+        ],
+        "skipped_replicates": 0
+       },
+       "oracle_gap_closed": null
+      },
+      "strongest": {
+       "hindsight": false,
+       "accepted": 31.0,
+       "offered": 31,
+       "attempts": 31,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 4,
+       "cost_sum": 1743.0,
+       "cpa": 56.22,
+       "vs_best_fixed": {
+        "diff": 43.17,
+        "ci95": [
+         34.38,
+         53.16
+        ],
+        "skipped_replicates": 0
+       },
+       "oracle_gap_closed": null
+      },
+      "p_over_c": {
+       "hindsight": false,
+       "accepted": 31.0,
+       "offered": 31,
+       "attempts": 31,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 0,
+       "cost_sum": 409.5,
+       "cpa": 13.21,
+       "vs_best_fixed": {
+        "diff": 0.1585,
+        "ci95": [
+         -0.04716,
+         0.458
+        ],
+        "skipped_replicates": 0
+       },
+       "oracle_gap_closed": null
+      },
+      "cascade": {
+       "hindsight": false,
+       "accepted": 31.0,
+       "offered": 31,
+       "attempts": 31,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 0,
+       "cost_sum": 409.5,
+       "cpa": 13.21,
+       "vs_best_fixed": {
+        "diff": 0.1585,
+        "ci95": [
+         -0.04716,
+         0.458
+        ],
+        "skipped_replicates": 0
+       },
+       "oracle_gap_closed": null
+      },
+      "lambda_rule": {
+       "hindsight": false,
+       "accepted": 31.0,
+       "offered": 31,
+       "attempts": 31,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 0,
+       "cost_sum": 425.2,
+       "cpa": 13.72,
+       "vs_best_fixed": {
+        "diff": 0.6664,
+        "ci95": [
+         0.04661,
+         1.459
+        ],
+        "skipped_replicates": 0
+       },
+       "oracle_gap_closed": null
+      },
+      "oracle": {
+       "hindsight": true,
+       "accepted": 31.0,
+       "offered": 31,
+       "attempts": 31,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 0,
+       "cost_sum": 394.3,
+       "cpa": 12.72,
+       "vs_best_fixed": {
+        "diff": -0.3297,
+        "ci95": [
+         -0.9234,
+         0.0
+        ],
+        "skipped_replicates": 0
+       },
+       "oracle_gap_closed": null
+      },
+      "best_fixed": {
+       "hindsight": true,
+       "accepted": 31.0,
+       "offered": 31,
+       "attempts": 31,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 0,
+       "cost_sum": 404.6,
+       "cpa": 13.05
+      }
+     }
+    }
+   }
+  },
+  "wide": {
+   "what": "every key >= 2 agents ran; eligibility differs per key; a fixed agent exists only if one agent covers all keys, so most rows have no CI. Descriptive.",
+   "by_unit": {
+    "tok": {
+     "unit": "router-weighted tokens (cache write counted as fresh input; economics._attempt_cost)",
+     "keys": 35,
+     "agents": [
+      "claude:default@haiku",
+      "claude:default@opus",
+      "claude:default@sonnet",
+      "codex:default@gpt-5.6-luna",
+      "codex:default@gpt-5.6-sol",
+      "codex:default@gpt-5.6-terra",
+      "opencode:build@opencode/big-pickle",
+      "opencode:build@opencode/longcat-2.5-preview-free",
+      "opencode:build@opencode/mimo-v2.6-flash-free",
+      "opencode:build@opencode/nemotron-3-ultra-free",
+      "opencode:build@opencode/nemotron-3.5-lightning-free",
+      "opencode:build@opencode/space-bunny-free"
+     ],
+     "agents_dropped_unknown_cost": {
+      "opencode:build@opencode/ling-3.1-flash-free": 4,
+      "agy:default@default": 32,
+      "agy:default@gpt-oss-120b-medium": 13,
+      "agy:default@gemini-3.8-flash-low": 32,
+      "agy:default@gemini-3.8-flash-medium": 31,
+      "agy:default@gemini-3.8-flash-high": 32,
+      "agy:default@claude-opus-4-6-thinking": 10,
+      "agy:default@claude-sonnet-4-6": 8
+     },
+     "attempts_with_unknown_cost_dropped": 162,
+     "cells_dropped_total": 163,
+     "keys_dropped_under_2_agents": [],
+     "best_fixed_agent": null,
+     "best_fixed_is": "chosen in HINDSIGHT on these same keys (in-sample upper bar, not a deployable policy)",
+     "oracle_gap": {
+      "oracle_minus_best_fixed": null,
+      "denominator_meaningful": false,
+      "rule": "gap closed is reported only when the 95% CI of (oracle - best_fixed) CPA lies below 0"
+     },
+     "fixed_agents_hindsight": {},
+     "policies": {
+      "random": {
+       "hindsight": false,
+       "accepted": 34.222,
+       "offered": 35,
+       "attempts": 35,
+       "unknown_cost_attempts": 0.0,
+       "cold_start_keys": 0,
+       "cost_sum": 520600.0,
+       "cpa": 15210.0
+      },
+      "cheapest": {
+       "hindsight": false,
+       "accepted": 35.0,
+       "offered": 35,
+       "attempts": 35,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 0,
+       "cost_sum": 385500.0,
+       "cpa": 11010.0
+      },
+      "strongest": {
+       "hindsight": false,
+       "accepted": 35.0,
+       "offered": 35,
+       "attempts": 35,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 1,
+       "cost_sum": 356700.0,
+       "cpa": 10190.0
+      },
+      "p_over_c": {
+       "hindsight": false,
+       "accepted": 35.0,
+       "offered": 35,
+       "attempts": 35,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 0,
+       "cost_sum": 343000.0,
+       "cpa": 9801.0
+      },
+      "cascade": {
+       "hindsight": false,
+       "accepted": 35.0,
+       "offered": 35,
+       "attempts": 35,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 0,
+       "cost_sum": 385500.0,
+       "cpa": 11010.0
+      },
+      "lambda_rule": {
+       "hindsight": false,
+       "accepted": 35.0,
+       "offered": 35,
+       "attempts": 35,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 0,
+       "cost_sum": 385500.0,
+       "cpa": 11010.0
+      },
+      "oracle": {
+       "hindsight": true,
+       "accepted": 35.0,
+       "offered": 35,
+       "attempts": 35,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 0,
+       "cost_sum": 311400.0,
+       "cpa": 8898.0
+      }
+     }
+    },
+    "usd": {
+     "unit": "list-price USD (subscription runs: list-price-EQUIVALENT; free tier: price 0, economic cost UNKNOWN)",
+     "keys": 35,
+     "agents": [
+      "claude:default@haiku",
+      "claude:default@opus",
+      "claude:default@sonnet",
+      "codex:default@gpt-5.6-luna",
+      "codex:default@gpt-5.6-sol",
+      "codex:default@gpt-5.6-terra",
+      "opencode:build@opencode/big-pickle",
+      "opencode:build@opencode/mimo-v2.6-flash-free",
+      "opencode:build@opencode/nemotron-3.5-lightning-free"
+     ],
+     "agents_dropped_unknown_cost": {
+      "opencode:build@opencode/ling-3.1-flash-free": 5,
+      "opencode:build@opencode/longcat-2.5-preview-free": 5,
+      "opencode:build@opencode/space-bunny-free": 5,
+      "agy:default@default": 32,
+      "agy:default@gpt-oss-120b-medium": 13,
+      "agy:default@gemini-3.8-flash-low": 32,
+      "agy:default@gemini-3.8-flash-medium": 31,
+      "agy:default@gemini-3.8-flash-high": 32,
+      "opencode:build@opencode/nemotron-3-ultra-free": 2,
+      "agy:default@claude-opus-4-6-thinking": 10,
+      "agy:default@claude-sonnet-4-6": 8
+     },
+     "attempts_with_unknown_cost_dropped": 175,
+     "cells_dropped_total": 175,
+     "keys_dropped_under_2_agents": [],
+     "best_fixed_agent": null,
+     "best_fixed_is": "chosen in HINDSIGHT on these same keys (in-sample upper bar, not a deployable policy)",
+     "oracle_gap": {
+      "oracle_minus_best_fixed": null,
+      "denominator_meaningful": false,
+      "rule": "gap closed is reported only when the 95% CI of (oracle - best_fixed) CPA lies below 0"
+     },
+     "fixed_agents_hindsight": {},
+     "policies": {
+      "random": {
+       "hindsight": false,
+       "accepted": 34.167,
+       "offered": 35,
+       "attempts": 35,
+       "unknown_cost_attempts": 0.0,
+       "cold_start_keys": 0,
+       "cost_sum": 0.2755,
+       "cpa": 0.008062
+      },
+      "cheapest": {
+       "hindsight": false,
+       "accepted": 32.0,
+       "offered": 35,
+       "attempts": 35,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 0,
+       "cost_sum": 0.00229,
+       "cpa": 7.156e-05
+      },
+      "strongest": {
+       "hindsight": false,
+       "accepted": 35.0,
+       "offered": 35,
+       "attempts": 35,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 1,
+       "cost_sum": 0.6822,
+       "cpa": 0.01949
+      },
+      "p_over_c": {
+       "hindsight": false,
+       "accepted": 32.0,
+       "offered": 35,
+       "attempts": 35,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 0,
+       "cost_sum": 0.00229,
+       "cpa": 7.156e-05
+      },
+      "cascade": {
+       "hindsight": false,
+       "accepted": 35.0,
+       "offered": 35,
+       "attempts": 38,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 0,
+       "cost_sum": 0.009773,
+       "cpa": 0.0002792
+      },
+      "lambda_rule": {
+       "hindsight": false,
+       "accepted": 34.0,
+       "offered": 35,
+       "attempts": 35,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 0,
+       "cost_sum": 0.1245,
+       "cpa": 0.003661
+      },
+      "oracle": {
+       "hindsight": true,
+       "accepted": 35.0,
+       "offered": 35,
+       "attempts": 35,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 0,
+       "cost_sum": 0.007483,
+       "cpa": 0.0002138
+      }
+     }
+    },
+    "wall": {
+     "unit": "wall seconds",
+     "keys": 35,
+     "agents": [
+      "agy:default@claude-opus-4-6-thinking",
+      "agy:default@claude-sonnet-4-6",
+      "agy:default@default",
+      "agy:default@gemini-3.8-flash-high",
+      "agy:default@gemini-3.8-flash-low",
+      "agy:default@gemini-3.8-flash-medium",
+      "agy:default@gpt-oss-120b-medium",
+      "claude:default@haiku",
+      "claude:default@opus",
+      "claude:default@sonnet",
+      "codex:default@gpt-5.6-luna",
+      "codex:default@gpt-5.6-sol",
+      "codex:default@gpt-5.6-terra",
+      "opencode:build@opencode/big-pickle",
+      "opencode:build@opencode/ling-3.1-flash-free",
+      "opencode:build@opencode/longcat-2.5-preview-free",
+      "opencode:build@opencode/mimo-v2.6-flash-free",
+      "opencode:build@opencode/nemotron-3-ultra-free",
+      "opencode:build@opencode/nemotron-3.5-lightning-free",
+      "opencode:build@opencode/space-bunny-free"
+     ],
+     "agents_dropped_unknown_cost": {},
+     "attempts_with_unknown_cost_dropped": 0,
+     "cells_dropped_total": 0,
+     "keys_dropped_under_2_agents": [],
+     "best_fixed_agent": null,
+     "best_fixed_is": "chosen in HINDSIGHT on these same keys (in-sample upper bar, not a deployable policy)",
+     "oracle_gap": {
+      "oracle_minus_best_fixed": null,
+      "denominator_meaningful": false,
+      "rule": "gap closed is reported only when the 95% CI of (oracle - best_fixed) CPA lies below 0"
+     },
+     "fixed_agents_hindsight": {},
+     "policies": {
+      "random": {
+       "hindsight": false,
+       "accepted": 33.725,
+       "offered": 35,
+       "attempts": 35,
+       "unknown_cost_attempts": 0.0,
+       "cold_start_keys": 0,
+       "cost_sum": 1175.0,
+       "cpa": 34.84
+      },
+      "cheapest": {
+       "hindsight": false,
+       "accepted": 35.0,
+       "offered": 35,
+       "attempts": 35,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 0,
+       "cost_sum": 472.7,
+       "cpa": 13.51
+      },
+      "strongest": {
+       "hindsight": false,
+       "accepted": 34.0,
+       "offered": 35,
+       "attempts": 35,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 13,
+       "cost_sum": 1372.0,
+       "cpa": 40.36
+      },
+      "p_over_c": {
+       "hindsight": false,
+       "accepted": 35.0,
+       "offered": 35,
+       "attempts": 35,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 0,
+       "cost_sum": 472.7,
+       "cpa": 13.51
+      },
+      "cascade": {
+       "hindsight": false,
+       "accepted": 35.0,
+       "offered": 35,
+       "attempts": 35,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 0,
+       "cost_sum": 472.7,
+       "cpa": 13.51
+      },
+      "lambda_rule": {
+       "hindsight": false,
+       "accepted": 35.0,
+       "offered": 35,
+       "attempts": 35,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 0,
+       "cost_sum": 488.5,
+       "cpa": 13.96
+      },
+      "oracle": {
+       "hindsight": true,
+       "accepted": 35.0,
+       "offered": 35,
+       "attempts": 35,
+       "unknown_cost_attempts": 0,
+       "cold_start_keys": 0,
+       "cost_sum": 416.6,
+       "cpa": 11.9
+      }
+     }
+    }
+   }
+  }
+ },
+ "price_crosscheck": {
+  "what": "claude runs: USD recomputed from prices.json vs the CLI's own estimate in the ledger",
+  "runs": 72,
+  "differ_over_1pct": 4
+ },
+ "logged_primary_decisions": {
+  "what": "DESCRIPTIVE ONLY: one agent per task chosen by the logging router; no counterfactual",
+  "rows": 158,
+  "decisions": 157,
+  "by_policy_version": {
+   "router/4": {
+    "n": 44,
+    "accepted": 26,
+    "environment": 4,
+    "exploration": 3
+   },
+   "router/5": {
+    "n": 41,
+    "accepted": 23,
+    "environment": 10,
+    "exploration": 0
+   },
+   "router/6": {
+    "n": 52,
+    "accepted": 20,
+    "environment": 7,
+    "exploration": 3
+   },
+   "router/6+workflow": {
+    "n": 1,
+    "accepted": 1,
+    "environment": 0,
+    "exploration": 0
+   },
+   "router/7": {
+    "n": 20,
+    "accepted": 10,
+    "environment": 1,
+    "exploration": 5
+   }
+  }
+ }
+}

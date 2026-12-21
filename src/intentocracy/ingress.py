@@ -91,18 +91,6 @@ def accept(conn, body: dict) -> None:
     db.record_event(conn, "intent.accepted", {"origin": body["origin"]}, intent_id=body["intent_id"], mission_id=body["mission_id"])
 
 
-def granted_write(conn, mission_id: str | None, depth: int = 10) -> bool:
-    """True when a human granted write to this mission or an earlier one it continues (follow-up or re-run after a
-    grant). Read from the grant records, never from any text: a follow-up of approved work is not asked again."""
-    while mission_id and depth > 0:
-        if conn.execute("""SELECT 1 FROM events WHERE mission_id=? AND kind='mission.transition'
-                           AND json_extract(payload, '$.grant.allow_write')""", (mission_id,)).fetchone():
-            return True
-        row = conn.execute("SELECT coalesce(parent_mission_id, follow_up_of) FROM missions WHERE mission_id=?", (mission_id,)).fetchone()
-        mission_id, depth = row and row[0], depth - 1
-    return False
-
-
 def prepare(conn, home: Path, body: dict) -> dict:
     """Validate and normalize a submission BEFORE it is queued (errors are the caller's, not a dangling job). A follow-up
     inherits the parent's project when none is given; attachments become ArtifactRefs. Authority flags are untouched."""
@@ -145,8 +133,9 @@ def _first(conn, key: str):
                            WHERE i.idempotency_key=? ORDER BY m.created_at LIMIT 1""", (key,)).fetchone()
 
 
-def context(conn, follow_up_of: str | None, refs: list[dict]) -> list[dict]:
-    """Mandate inputs describing the prior mission and the attached files (bounded; text is inlined, binaries by reference)."""
+def context(conn, follow_up_of: str | None, refs: list[dict], request: bool = True) -> list[dict]:
+    """Mandate inputs describing the prior mission and the attached files (bounded; text is inlined, binaries by reference).
+    `request=False`: the mission already IS the earlier request (an inherited goal), so it is not repeated."""
     inputs = []
     if follow_up_of:
         m = conn.execute("""SELECT m.state, i.raw_request, r.run_id, r.worker_return, r.acceptance_source,
@@ -158,7 +147,7 @@ def context(conn, follow_up_of: str | None, refs: list[dict]) -> list[dict]:
             result = (db.loads(m[3]) or {}).get("RESULT") if m[3] else None
             inputs.append({"type": "followup", "text": security.redact(
                 f"This continues mission {follow_up_of} (state {m[0]}"
-                + (f", acceptance {m[5]}" if m[5] else "") + f"). Earlier request: {m[1][:500]}"
+                + (f", acceptance {m[5]}" if m[5] else "") + ")." + (f" Earlier request: {m[1][:500]}" if request else "")
                 + (f" Earlier result: {str(result)[:800]}" if result else ""))})
     for r in refs:
         text = None

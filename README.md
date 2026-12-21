@@ -96,9 +96,11 @@ Routing is arithmetic over evidence, not a prompt. For each intent, per task typ
    (Artificial Analysis, strength 6) when one exists for that model and bucket, else a neutral Beta(3, 3): no family
    gets a head start. Verified outcomes update it, weighted by how close they are to this intent (same bucket and
    risk 1.0, semantically similar task 0.8, same bucket 0.6, any other 0.02) and fading with a 90-day half-life.
-3. **Choice.** Among candidates within 0.20 of the best mean, Core draws one Thompson sample per agent, scaled by
-   measured output speed (at most 15%), and takes the highest. High-risk work never samples: it takes the best mean,
-   then the lowest known cost.
+3. **Choice.** Unless the risk is high, work starts at the cheapest model tier that clears the quality floor and
+   escalates only if that attempt fails or runs out of its time budget. Among candidates within 0.20 of the best
+   mean, Core draws one Thompson sample per agent and ranks the draws per unit of measured cost. High-risk work never
+   samples: it takes the best mean, then the lowest known cost. An attempt cut by its budget is not counted against
+   the agent's merit.
 4. **Cost.** Cost dimensions (wall time, fresh input, cache reads, output tokens, known USD) are min-max normalized
    within the candidate set, only over dimensions every candidate has, then weighted. Expected cost per accepted
    outcome is that score divided by the acceptance probability. Unknown stays unknown, never zero.
@@ -106,8 +108,11 @@ Routing is arithmetic over evidence, not a prompt. For each intent, per task typ
    tried while exploration stays under 35% of the last 20 low-risk decisions. The frontier tier is an escalation path,
    never an exploration target.
 
-Every decision is stored with its candidates, samples, exclusions and policy version (`router/7`).
+Every decision is stored with its candidates, samples, exclusions and policy version (`router/10`).
 `intentocracy why <run>` prints it; `intentocracy leaderboard` shows the posteriors per bucket.
+
+What this routing has and has not been shown to do is in [docs/EVALUATION.md](docs/EVALUATION.md), negative results
+included.
 
 ## API keys
 

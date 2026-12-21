@@ -33,6 +33,8 @@ def test_vault_skills_are_indexed_as_caroline_and_private_folders_never_are(conn
 def test_notes_are_lazy_bounded_and_counted_in_the_compiled_context(conn, tmp_path, monkeypatch):
     monkeypatch.setenv("INTENTOCRACY_VAULT", str(make_vault(tmp_path)))
     skills.discover_skills(conn)
+    assert vault.notes_for(conn, "sqlite WAL checkpoint starvation") == []   # opt-in: off until the Sovereign turns it on
+    db.set_config(conn, "vault.notes", True, "test")
     notes = vault.notes_for(conn, "sqlite WAL checkpoint starvation")
     assert notes and all(len(n["text"]) <= skills.MAX_FRAGMENT for n in notes) and notes[0]["name"].startswith("vault:")
     ctx = context.compile_context(conn, text="sqlite WAL checkpoint starvation", project={"path": str(tmp_path), "name": "p", "project_id": "p"})

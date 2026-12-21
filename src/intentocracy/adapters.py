@@ -61,12 +61,18 @@ def _json_lines(text: str):
                 continue
 
 
+CLAUDE_TOOLS = "Read,Grep,Glob,Bash,WebFetch,WebSearch"   # what a worker needs; no subagents, todo lists or notebooks
+
+
 class Claude:
     def command(self, agent, prompt, workdir, write, out_file, timeout_s, effort=None, allow=()):
         # --safe-mode: the Context Compiler decides worker context; user CLAUDE.md/hooks/skills are not inherited
         # (measured: -37% input tokens, -56% cost on the same probe). OAuth auth still works, unlike --bare.
         return ["claude", "-p", prompt, "--output-format", "json", "--model", agent["model"],
                 "--permission-mode", "acceptEdits" if write else "plan", "--safe-mode", "--no-session-persistence",
+                # tool definitions ride on EVERY model call. Measured (haiku probe, 2026-12-07): the default set makes a
+                # one-turn request ~30.3k tokens, this set ~9.5k (read) / ~10k (write); web access kept (~1k)
+                "--tools", CLAUDE_TOOLS + (",Edit,Write" if write else ""),
                 *(["--effort", effort] if effort else []),
                 # least privilege: only the exact verification commands the mandate admits, nothing else in the shell
                 *(["--allowedTools", *[f"Bash({c})" for c in allow]] if allow and write else [])]

@@ -88,13 +88,14 @@ def no_project(home: Path) -> dict:
             "git_sha": None, "is_git": False}
 
 
-def create_intent(conn, intent_id: str, text: str, risk: str, project: dict, verify_cmds: list[str]) -> dict:
+def create_intent(conn, intent_id: str, text: str, risk: str, project: dict, verify_cmds: list[str], goal: str | None = None) -> dict:
+    """`goal` is the work when it is not the text itself (a bare follow-up continues its parent's goal)."""
     from .security import redact
     text = redact(text)
     intent = {
         "intent_id": intent_id,
         "raw_request_ref": f"intents/{intent_id}",
-        "desired_outcome": normalize_goal(text),
+        "desired_outcome": normalize_goal(redact(goal) if goal else text),
         "constraints": ["Stay within the mandate's permissions"]
                        + ([f"Preserve the project's existing stack"
                            + (f" ({project['dominant_language']})" if project.get("dominant_language") else "")]

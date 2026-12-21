@@ -581,6 +581,31 @@ mod intent_compiler {
     }
 
     #[test]
+    fn bare_follow_up_continues_the_parent_goal_never_its_authority() {
+        let h = h();
+        h.agent("claude:default@haiku");
+        let repo = h.repo("p");
+        let (parent, _) = run(&h, "add a greeting function to app.py", Some(&repo), |_| {});
+        let pm = parent.mission_id.clone();
+        let goal: String = h.conn.query_row("SELECT desired_outcome FROM intents WHERE intent_id=?", [&parent.intent_id], |r| r.get(0)).unwrap();
+        // names no task of its own: still the change, still needs a grant
+        let (ok, sent) = run(&h, "i approved this task", Some(&repo), |o| o.follow_up_of = Some(pm.clone()));
+        assert!(ok.state == "BLOCKED" && sent.is_empty() && ok.message.contains("WRITE_PERMISSION: false"), "{}", ok.message);
+        let row: (String, String) = h.conn.query_row("SELECT desired_outcome, raw_request FROM intents WHERE intent_id=?", [&ok.intent_id], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        assert_eq!(row, (goal, "i approved this task".to_string()));
+        // with the human's grant it is the parent's work; the verbatim words ride along, the request is not repeated
+        let (_, sent) = run(&h, "devam et", Some(&repo), |o| {
+            o.follow_up_of = Some(pm.clone());
+            o.allow_write = true;
+        });
+        assert!(sent.contains("TASK_TYPE: change") && sent.contains("greeting") && sent.contains("USER_INTENT_VERBATIM: devam et"), "{sent}");
+        assert!(!sent.contains("Earlier request") && sent.contains(&format!("continues mission {pm}")), "{sent}");
+        // a question of its own stays a question
+        let (why, _) = run(&h, "why did it fail?", Some(&repo), |o| o.follow_up_of = Some(pm.clone()));
+        assert!(why.fingerprint["bucket"] == "debugging" && why.fingerprint["mutates"] == false, "{}", why.fingerprint);
+    }
+
+    #[test]
     fn question_stays_question_even_with_write_permission() {
         let h = h();
         h.agent("claude:default@haiku");

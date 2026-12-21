@@ -1,0 +1,95 @@
+{
+ "design": {
+  "agent": "claude:default@haiku",
+  "keys": [
+   "a2",
+   "a4",
+   "a6",
+   "a8",
+   "b2",
+   "b4",
+   "b6",
+   "b8"
+  ],
+  "runs_per_cell": 1,
+  "per_accepted": "SUM(cost of all runs in the arm) / COUNT(accepted)",
+  "units": "tok = router-weighted tokens; usd = list-price-EQUIVALENT; wall = seconds",
+  "limits": "n=8, one run per cell; the pipeline arm ran hours earlier beside other agents (wall not comparable); skill selection ran without embedder or Ollaya (text match only)"
+ },
+ "per_accepted": {
+  "bare": {
+   "runs": 8,
+   "accepted": 8,
+   "tok": 42799.0312,
+   "usd": 0.0175,
+   "wall": 80.391
+  },
+  "pipeline": {
+   "runs": 8,
+   "accepted": 7,
+   "tok": 28361.9786,
+   "usd": 0.0138,
+   "wall": 93.8303
+  }
+ },
+ "paired": {
+  "bare_vs_pipeline": {
+   "tok": {
+    "pairs": 8,
+    "median_relative_diff": 0.9331,
+    "higher": 7,
+    "lower": 1,
+    "sign_test_p": 0.0703
+   },
+   "usd": {
+    "pairs": 8,
+    "median_relative_diff": 0.6287,
+    "higher": 7,
+    "lower": 1,
+    "sign_test_p": 0.0703
+   },
+   "wall": {
+    "pairs": 8,
+    "median_relative_diff": 0.0433,
+    "higher": 5,
+    "lower": 3,
+    "sign_test_p": 0.7266
+   }
+  }
+ },
+ "accepted_by_key": {
+  "a2": {
+   "bare": true,
+   "pipeline": true
+  },
+  "a4": {
+   "bare": true,
+   "pipeline": true
+  },
+  "a6": {
+   "bare": true,
+   "pipeline": true
+  },
+  "a8": {
+   "bare": true,
+   "pipeline": false
+  },
+  "b2": {
+   "bare": true,
+   "pipeline": true
+  },
+  "b4": {
+   "bare": true,
+   "pipeline": true
+  },
+  "b6": {
+   "bare": true,
+   "pipeline": true
+  },
+  "b8": {
+   "bare": true,
+   "pipeline": true
+  }
+ },
+ "context_added": []
+}

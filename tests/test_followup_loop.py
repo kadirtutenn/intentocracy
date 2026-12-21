@@ -79,15 +79,22 @@ def test_next_steps_follow_the_state(conn, settings, tmp_path):
     assert ns["state"] == "VERIFYING" and any(a["type"] == "verdict" for a in ns["actions"]) and ns["suggestions"]
 
 
-def test_follow_up_inherits_a_human_write_grant_only(conn, settings, tmp_path):
-    from intentocracy import states
+def test_bare_follow_up_continues_the_parent_goal_never_its_authority(conn, settings, tmp_path):
+    from intentocracy import mandate as mandates
     agent(conn, "claude:default@haiku")
     proj = git_repo(tmp_path / "proj")
-    blocked = orchestrator.run_intent(conn, settings, "add a greeting function to app.py", proj, ollaya=None, run=claude_runner())
-    assert not ingress.granted_write(conn, blocked.mission_id)      # blocked, nobody granted anything
-    states.transition(conn, blocked.mission_id, "CANCELLED", "superseded by a human grant", grant={"allow_write": True})
-    rerun = ingress.prepare(conn, settings.home, {"text": "add a greeting function to app.py", "project": str(proj)})
-    conn.execute("UPDATE missions SET parent_mission_id=? WHERE mission_id=?", (blocked.mission_id, rerun["mission_id"]))
-    fix = ingress.prepare(conn, settings.home, {"text": "Fix: add a greeting function", "follow_up_of": rerun["mission_id"]})
-    assert ingress.granted_write(conn, fix["follow_up_of"])          # the re-run after the grant, then its follow-up
-    assert not ingress.granted_write(conn, None)
+    task = "add a greeting function to app.py"
+    blocked = orchestrator.run_intent(conn, settings, task, proj, ollaya=None, run=claude_runner())
+    go = lambda text, **kw: orchestrator.run_intent(conn, settings, text, proj, ollaya=None, run=claude_runner(),  # noqa: E731
+                                                    follow_up_of=blocked.mission_id, **kw)
+    ok = go("i approved this task")                  # names no task of its own: still the change, still needs a grant
+    assert ok.state == "BLOCKED" and "WRITE_PERMISSION: false" in ok.message
+    assert conn.execute("SELECT desired_outcome, raw_request FROM intents WHERE intent_id=?", (ok.intent_id,)).fetchone()[:] == (
+        conn.execute("SELECT desired_outcome FROM intents WHERE intent_id=?", (blocked.intent_id,)).fetchone()[0], "i approved this task")
+    granted = go("devam et", allow_write=True)       # with the human's grant it is the parent's work, verbatim words ride along
+    m = db.loads(conn.execute("SELECT body FROM mandates WHERE task_id=?", (granted.task_id,)).fetchone()[0])
+    prompt = mandates.render_prompt(m)
+    assert m["task_type"] == "change" and "greeting" in m["mission"] and "USER_INTENT_VERBATIM: devam et" in prompt
+    assert "Earlier request" not in prompt and f"continues mission {blocked.mission_id}" in prompt
+    why = go("why did it fail?")                     # a question of its own stays a question
+    assert why.fingerprint["bucket"] == "debugging" and not why.fingerprint["mutates"]

@@ -22,6 +22,9 @@ READ_ONLY = r"explain|summari[sz]e|describe|list|read|show|what is|how does|" \
 TRIVIAL_EDIT = r"typos?|readme|docs?|docstrings?|comments?|yazım hata\w*"
 MUTATING = r"fix\w*|add\w*|implement\w*|refactor\w*|write|create|update|change|rename|edit\w*|" \
            r"düzelt\w*|ekle\w*|yaz\w*|oluştur\w*|güncelle\w*|değiştir\w*"
+# "do not change anything" asks for no change: a negated verb must not make a question a change request
+NEGATED_MUTATION = re.compile(r"\b(?:do(?:n'?t| not)|never|without|must not|should not|no need to)\s+(?:\w+\s+){0,2}?"
+                              r"(?:fix|add|implement|refactor|write|create|update|change|rename|edit|modify|touch|alter)\w*\b", re.I)
 PROSE_BUCKETS = ("writing", "data_analysis")
 PROSE = (r"e-?mails?|blog(?: post)?s?|articles?|essays?|readme|docs|documentation|copy|letters?|announcements?|release notes|changelog|"
          r"newsletters?|tweets?|press release|social posts?|cover letter|makale\w*|e-?posta\w*|blog yaz\w*")
@@ -37,6 +40,10 @@ BUCKET_RULES = [
     ("devops", r"deploy\w*|ci|docker|build|kurulum"),
     ("research", r"explain|summari[sz]e|describe|what is|how does|açıkla\w*|özetle\w*|nedir|nasıl"),
 ]
+
+
+def _mutating(text: str) -> bool:
+    return _match(MUTATING, NEGATED_MUTATION.sub(" ", text))
 
 
 def _match(pattern: str, text: str) -> bool:
@@ -68,7 +75,7 @@ GENERAL_Q = r"(?:what is|what are|what's|how does|how do|explain|describe|differ
 def rule_needs_repository(text: str) -> bool | None:
     if re.search(REPO_REF, text, re.I):
         return True
-    if re.match(GENERAL_Q, text.strip(), re.I) and not _match(MUTATING, text):
+    if re.match(GENERAL_Q, text.strip(), re.I) and not _mutating(text):
         return False
     return None
 
@@ -95,7 +102,7 @@ class Fingerprint:
 def classify(conn, text: str, client: OllayaClient | None, *, intent_id=None) -> Fingerprint:
     floor = rule_risk(text)
     obvious_low = floor is None and (
-        (_match(READ_ONLY, text) and not _match(MUTATING, text)) or _match(TRIVIAL_EDIT, text))
+        (_match(READ_ONLY, text) and not _mutating(text)) or _match(TRIVIAL_EDIT, text))
     o_route, o_risk, degraded = {}, {}, False
     if client is not None:
         try:
@@ -132,7 +139,7 @@ def classify(conn, text: str, client: OllayaClient | None, *, intent_id=None) ->
         bucket, sources["bucket"] = (b or "other"), ("ollaya" if b else "default")
     conf["bucket"] = b_conf
 
-    rule_mut = _match(MUTATING, text)
+    rule_mut = _mutating(text)
     o_mut, _ = o_route.get("mutates", (None, 0.0))
     if o_mut is not None and not trusted(conn, "task-router", "mutates"):
         o_mut = None  # calibration says this prediction is not reliable here

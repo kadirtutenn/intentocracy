@@ -12,7 +12,7 @@ use crate::memory::store_artifact;
 use crate::security::{redact, truthy};
 use crate::util::{char_slice, py_repr_list, py_str};
 use regex::Regex;
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{params, Connection};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
@@ -171,22 +171,6 @@ pub fn accept(conn: &Connection, body: &Value) -> Result<()> {
     })
 }
 
-/// True when a human granted write to this mission or an earlier one it continues (follow-up or re-run after a
-/// grant). Read from the grant records, never from any text: a follow-up of approved work is not asked again.
-pub fn granted_write(conn: &Connection, mission_id: Option<&str>) -> Result<bool> {
-    let mut m = mission_id.filter(|m| !m.is_empty()).map(String::from);
-    for _ in 0..10 { // bounded: a cycle in the links never spins
-        let Some(id) = m else { return Ok(false) };
-        if conn.prepare_cached("SELECT 1 FROM events WHERE mission_id=? AND kind='mission.transition'
-                                AND json_extract(payload, '$.grant.allow_write')")?.exists([&id])? {
-            return Ok(true);
-        }
-        m = conn.prepare_cached("SELECT coalesce(parent_mission_id, follow_up_of) FROM missions WHERE mission_id=?")?
-            .query_row([&id], |r| r.get::<_, Option<String>>(0)).optional()?.flatten();
-    }
-    Ok(false)
-}
-
 pub type FirstFn<'a> = dyn Fn(&Connection, &str) -> Result<Option<(String, String)>> + 'a;
 
 /// The first mission of an idempotency key (a resend returns it instead of creating a second one).
@@ -270,7 +254,8 @@ pub fn prepare_with(conn: &Connection, home: &Path, body: &Value, first_of: &Fir
 }
 
 /// Mandate inputs describing the prior mission and the attached files (bounded; text is inlined, binaries by reference).
-pub fn context(conn: &Connection, follow_up_of: Option<&str>, refs: &[Value]) -> Result<Vec<Value>> {
+/// `request=false`: the mission already IS the earlier request (an inherited goal), so it is not repeated.
+pub fn context(conn: &Connection, follow_up_of: Option<&str>, refs: &[Value], request: bool) -> Result<Vec<Value>> {
     let mut inputs = vec![];
     if let Some(f) = follow_up_of.filter(|f| !f.is_empty()) {
         let row: Option<(String, String, Option<String>, Option<String>)> = conn.prepare_cached(
@@ -286,7 +271,10 @@ pub fn context(conn: &Connection, follow_up_of: Option<&str>, refs: &[Value]) ->
             if let Some(a) = acc.filter(|a| !a.is_empty()) {
                 s.push_str(&format!(", acceptance {a}"));
             }
-            s.push_str(&format!("). Earlier request: {}", char_slice(&req, 0, 500)));
+            s.push_str(").");
+            if request {
+                s.push_str(&format!(" Earlier request: {}", char_slice(&req, 0, 500)));
+            }
             if let Some(r) = result.filter(truthy) {
                 s.push_str(&format!(" Earlier result: {}", char_slice(&py_str(&r), 0, 800)));
             }
@@ -417,7 +405,7 @@ mod tests {
         assert_eq!(again[0]["size"], refs[0]["size"]);
         assert_eq!(again[0]["name"].as_str().unwrap().len(), 12);
         assert!(matches!(attach(&c, &h.0, &[json!({"artifact_id": "nope"})]), Err(Error::Value(m)) if m == "unknown artifact nope"));
-        let inputs = context(&c, None, &refs).unwrap();
+        let inputs = context(&c, None, &refs, true).unwrap();
         let text = inputs[0]["text"].as_str().unwrap();
         assert!(text.contains("hello") && !text.contains("sk-ant-AAAA") && inputs[1]["text"].is_null());
         link_artifacts(&c, "int_1", &refs).unwrap_err(); // int_1 is not an intent: the foreign key refuses it
@@ -441,29 +429,10 @@ mod tests {
         assert_eq!(st, "BLOCKED"); // the parent is never touched
         let fu: String = c.query_row("SELECT follow_up_of FROM missions WHERE mission_id=?", [body["mission_id"].as_str()], |r| r.get(0)).unwrap();
         assert_eq!(fu, first_body["mission_id"].as_str().unwrap());
-        let ctx = context(&c, first_body["mission_id"].as_str(), &[]).unwrap();
+        let ctx = context(&c, first_body["mission_id"].as_str(), &[], true).unwrap();
         let s = ctx[0]["text"].as_str().unwrap();
         assert!(ctx[0]["type"] == "followup" && s.contains("(state BLOCKED") && s.contains("Earlier request: add a greeting function"));
         assert!(matches!(prepare(&c, &h.0, &json!({"text": "x", "follow_up_of": "mis_none"})), Err(Error::Value(m)) if m == "follow_up_of: unknown mission mis_none"));
-    }
-
-    #[test]
-    fn follow_up_inherits_a_human_write_grant_only() {
-        let c = mem();
-        let h = home();
-        let blocked = prepare(&c, &h.0, &json!({"text": "add a greeting function to app.py"})).unwrap();
-        let bm = blocked["mission_id"].as_str().unwrap();
-        c.execute("UPDATE missions SET state='BLOCKED' WHERE mission_id=?", [bm]).unwrap();
-        assert!(!granted_write(&c, Some(bm)).unwrap()); // blocked, nobody granted anything
-        let grant = json!({"grant": {"allow_write": true}});
-        crate::states::transition(&c, bm, "CANCELLED", "superseded by a human grant", grant.as_object()).unwrap();
-        let rerun = prepare(&c, &h.0, &json!({"text": "add a greeting function to app.py"})).unwrap();
-        c.execute("UPDATE missions SET parent_mission_id=? WHERE mission_id=?", [bm, rerun["mission_id"].as_str().unwrap()]).unwrap();
-        let fix = prepare(&c, &h.0, &json!({"text": "Fix: add a greeting function", "follow_up_of": rerun["mission_id"]})).unwrap();
-        assert!(granted_write(&c, fix["follow_up_of"].as_str()).unwrap()); // the re-run after the grant, then its follow-up
-        assert!(!granted_write(&c, None).unwrap());
-        let other = prepare(&c, &h.0, &json!({"text": "explain app.py"})).unwrap();
-        assert!(!granted_write(&c, other["mission_id"].as_str()).unwrap()); // an unrelated mission inherits nothing
     }
 
     #[test]

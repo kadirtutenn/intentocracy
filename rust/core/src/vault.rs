@@ -132,8 +132,10 @@ pub fn discover(conn: &Connection, home: &Path, root: Option<&Path>, embedder: O
 /// Relevant notes as [{name, text}], each body read lazily and cut to MAX_FRAGMENT (and to what is left of `max_chars`).
 pub fn notes_for(conn: &Connection, root: Option<&Path>, text: &str, embedder: Option<&dyn Embedder>, k: usize, max_chars: usize) -> Result<Vec<Value>> {
     let Some(r) = root else { return Ok(vec![]) };
-    if !db::get_config(conn, "vault.notes")?.is_none_or(|v| truthy(&v)) {
-        return Ok(vec![]); // revocable: config vault.notes=false
+    // opt-in (config vault.notes=true): measured on the live vault, the top note was off-topic for most tasks
+    // (similarity to the task barely above the corpus median), so notes cost tokens and mislead by default
+    if !db::get_config(conn, "vault.notes")?.is_some_and(|v| truthy(&v)) {
+        return Ok(vec![]);
     }
     let (mut out, mut left) = (vec![], max_chars);
     let types = ["vault_note"];
@@ -214,6 +216,8 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let v = make_vault(tmp.path());
         discover(&c, &tmp.path().join("home"), Some(&v), None).unwrap();
+        assert!(notes_for(&c, Some(&v), "sqlite WAL checkpoint starvation", None, 2, 1200).unwrap().is_empty()); // opt-in
+        db::set_config(&c, "vault.notes", &json!(true), "t", "active").unwrap();
         let notes = notes_for(&c, Some(&v), "sqlite WAL checkpoint starvation", None, 2, skills::MAX_FRAGMENT).unwrap();
         assert!(!notes.is_empty() && notes.iter().all(|n| n["text"].as_str().unwrap().chars().count() <= skills::MAX_FRAGMENT) && notes[0]["name"].as_str().unwrap().starts_with("vault:"));
         db::set_config(&c, "vault.notes", &json!(false), "t", "active").unwrap();

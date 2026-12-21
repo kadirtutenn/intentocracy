@@ -253,6 +253,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let v = vault::tests_make_vault(tmp.path());
         vault::discover(&c, &tmp.path().join("home"), Some(&v), None).unwrap();
+        crate::db::set_config(&c, "vault.notes", &json!(true), "t", "active").unwrap(); // opt-in
         let project = json!({"path": tmp.path().to_str().unwrap(), "name": "p", "project_id": "p"});
         let mut o = CompileOpts::new("sqlite WAL checkpoint starvation", &project);
         o.vault_root = Some(&v);

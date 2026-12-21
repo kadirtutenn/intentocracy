@@ -238,6 +238,8 @@ mod blocked_resolve_tests {
         let w = plane1();
         let proj = w.repo("proj");
         let out = w.intent("fix the bug in app.py", &proj, json!({}));
+        assert_ne!(out["state"], "BLOCKED"); // every agent writes by default
+        let out = w.intent("fix the bug in app.py", &proj, json!({"allow_write": false}));
         assert_eq!(out["state"], "BLOCKED");
         let mid = s(&out["mission_id"]).to_string();
         let ap = w.get("/approvals");
@@ -253,36 +255,6 @@ mod blocked_resolve_tests {
         assert_eq!(w.call("POST", &format!("/missions/{follow}/ack"), Some(&json!({}))).0, 400);
         assert_eq!(w.call("POST", &format!("/missions/{follow}/resolve"), Some(&json!({}))).0, 400);
         assert_eq!(w.call("POST", "/missions/ghost/resolve", Some(&json!({}))).0, 400);
-    }
-
-    #[test]
-    fn resolve_grants_write_only_for_a_write_authority_gate() {
-        let w = plane1();
-        let t = db::now();
-        // a spend gate, not write authority: the day's budget is already used up
-        let (mid0, tid0) = crate::testutil::task(&w.conn, "debugging");
-        w.conn.execute("INSERT INTO runs(run_id, mission_id, task_id, agent_id, started_at, ended_at, status, cost) VALUES ('rb',?,?,'claude:default@haiku',?,?,'done',?)",
-                       rusqlite::params![mid0, tid0, t, t, json!({"total_tokens": 50}).to_string()]).unwrap();
-        db::set_config(&w.conn, "budget.daily_tokens", &json!(10), "test", "active").unwrap();
-        let out = w.intent("explain app.py", &w.repo("p"), json!({}));
-        assert!(out["state"] == "BLOCKED" && s(&out["message"]).contains("budget"), "{out}");
-        db::set_config(&w.conn, "budget.daily_tokens", &json!(0), "test", "active").unwrap();
-        w.post("/pause", json!({})); // keep the follow-up queued so its submitted body can be read
-        let r = w.post(&format!("/missions/{}/resolve", s(&out["mission_id"])), json!({}));
-        let bodies = w.plane.pending_bodies();
-        assert!(bodies.len() == 1 && bodies[0]["allow_write"] == false && bodies[0]["follow_up_of"] == out["mission_id"], "{bodies:?}");
-        w.post("/resume", json!({}));
-        assert!(w.done(s(&r["job_id"])));
-    }
-
-    #[test]
-    fn resolve_grants_write_when_the_write_gate_stopped_it() {
-        let w = plane1();
-        let out = w.intent("fix the bug in app.py", &w.repo("p"), json!({}));
-        assert_eq!(out["state"], "BLOCKED");
-        w.post("/pause", json!({}));
-        w.post(&format!("/missions/{}/resolve", s(&out["mission_id"])), json!({}));
-        assert_eq!(w.plane.pending_bodies()[0]["allow_write"], true);
     }
 
     #[test]
