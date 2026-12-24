@@ -353,8 +353,6 @@ mod daemon_tests {
         assert!(a["status"] == "healthy" && a["evidence"][0]["bucket"] == m["bucket"], "{a}");
         let mem = w.get("/memory/health");
         assert!(mem["fts"]["status"] == "healthy" && s(&mem["mode"]).starts_with("fts_only"), "{mem}"); // tests run without an embedder
-        let n = w.get("/night");
-        assert!(n["budgets"].get("jobs_last_hour").is_some() && n["budgets"].get("background_tokens_24h").is_some() && n.get("recent_jobs").is_some(), "{n}");
         assert!(w.get("/policy").get("router").is_some());
     }
 

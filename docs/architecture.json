@@ -110,7 +110,7 @@
   },
   {
    "id": "learning",
-   "label": "Learning (champions.py, night.py, improve.py)",
+   "label": "Learning (champions.py, improve.py, maintenance.py)",
    "group": "learn",
    "kind": "module"
   },

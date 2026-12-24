@@ -240,7 +240,6 @@ fn cli_plane_controls() {
     // errors from the daemon surface as `error: ...`, exit 1
     let (c, _, e) = cli(&["cancel", "m_unknown"], &s);
     assert!(c == 1 && e.starts_with("error:"), "{e}");
-    assert_eq!(cli(&["night", "status"], &s).0, 0);
     assert_eq!(cli(&["improvements"], &s).0, 0);
     assert_eq!(cli(&["laya"], &s).0, 0);
 }

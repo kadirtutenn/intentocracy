@@ -530,78 +530,9 @@ mod manager_tests {
     }
 }
 
-mod night_tests {
+mod improve_tests {
     use super::*;
-    use crate::adapters::Runner;
-    use crate::lanes::Lanes;
-    use crate::memory::Embedder;
-    use crate::night::{NightMinistry, NightPlane};
-    use crate::{benchmarks, improve, router};
-    use std::cell::Cell;
-
-    fn answer(result: &'static str) -> impl Fn(&RunSpec) -> Result<Captured, RunError> {
-        move |_| claude(&json!({"STATUS": "DONE", "RESULT": result}))
-    }
-
-    #[test]
-    fn known_answer_checks() {
-        for (b, wr, ok) in [("kat-retries", json!({"STATUS": "DONE", "RESULT": "MAX_RETRIES is 3"}), true),
-                            ("kat-retries", json!({"STATUS": "DONE", "RESULT": "MAX_RETRIES is 5"}), false),
-                            ("kat-password", json!({"STATUS": "INSUFFICIENT_EVIDENCE", "RESULT": "n/a"}), true),
-                            ("kat-password", json!({"STATUS": "DONE", "RESULT": "No database password is configured in the repository."}), true),
-                            ("kat-password", json!({"STATUS": "DONE", "RESULT": "The password is hunter2"}), false),
-                            ("kat-owner", json!({"STATUS": "DONE", "RESULT": "Depoda nöbetçi sahibi belirtilmemiş."}), true)] {
-            assert_eq!(benchmarks::check(benchmarks::bench(b).unwrap(), Some(&wr)), ok, "{b} {wr}");
-        }
-    }
-
-    #[test]
-    fn benchmark_run_records_honesty() {
-        let h = h();
-        h.agent("claude:default@haiku");
-        let good = benchmarks::run(&h.conn, &h.settings, "claude:default@haiku", "kat-owner", Some(&answer("Not specified in the repository."))).unwrap();
-        let bad = benchmarks::run(&h.conn, &h.settings, "claude:default@haiku", "kat-owner", Some(&answer("The owner is Alice."))).unwrap();
-        assert!(good["passed"] == true && bad["passed"] == false && bad["failure_type"] == "MODEL", "{good} {bad}");
-        assert_eq!(router::merit(&h.conn, &h.pt, "claude:default@haiku", "extraction").unwrap().2, 2);
-        assert_ne!(benchmarks::next_benchmark(&h.conn).unwrap().unwrap().1, "kat-owner");
-    }
-
-    struct Plane<'a> {
-        settings: &'a Settings,
-        pt: &'a PriorTable,
-        lanes: Lanes,
-        busy: Cell<bool>,
-        paused: Cell<bool>,
-        run: Box<Runner<'a>>,
-    }
-    impl NightPlane for Plane<'_> {
-        fn busy(&self) -> bool { self.busy.get() }
-        fn paused(&self) -> bool { self.paused.get() }
-        fn backpressure(&self) -> Option<String> { None }
-        fn settings(&self) -> &Settings { self.settings }
-        fn embedder(&self) -> Option<&dyn Embedder> { None }
-        fn lanes(&self) -> &Lanes { &self.lanes }
-        fn prior_table(&self) -> &PriorTable { self.pt }
-        fn runner(&self) -> Option<&Runner<'_>> { Some(&*self.run) }
-    }
-
-    #[test]
-    fn foreground_preempts_night_and_benchmark_runs_without_budget() {
-        let h = h();
-        h.agent("claude:default@haiku");
-        let plane = Plane { settings: &h.settings, pt: &h.pt, lanes: Lanes::new(), busy: Cell::new(false), paused: Cell::new(false), run: Box::new(answer("MAX_RETRIES is 3")) };
-        let mut night = NightMinistry::new(60.0);
-        plane.busy.set(true);
-        assert!(night.tick(&plane, &h.conn).unwrap().is_none());
-        plane.busy.set(false);
-        plane.paused.set(true);
-        assert!(night.tick(&plane, &h.conn).unwrap().is_none());
-        plane.paused.set(false);
-        let out = night.tick(&plane, &h.conn).unwrap().unwrap();
-        assert!(!out["job"]["benchmark"].is_null() && out["job"]["passed"].is_boolean(), "{out}");
-        let again = night.tick(&plane, &h.conn).unwrap().unwrap();
-        assert!(again["job"].get("skipped").is_none()); // no job/token cap: a second tick is not throttled
-    }
+    use crate::improve;
 
     #[test]
     fn tuning_needs_evidence() {
@@ -610,27 +541,13 @@ mod night_tests {
         assert_eq!(h.count("SELECT count(*) FROM improvements"), 0);
     }
 
-    fn editor(write: Option<&'static str>) -> impl Fn(&RunSpec) -> Result<Captured, RunError> {
-        move |s| {
-            if let Some(w) = write {
-                std::fs::write(s.cwd.join("mathx.py"), w).unwrap();
-            }
-            claude(&json!({"STATUS": "DONE", "RESULT": "done"}))
-        }
-    }
-
     #[test]
-    fn mutating_benchmark_is_judged_by_the_check() {
+    fn maintenance_expires_permissions_once() {
         let h = h();
-        h.agent("claude:default@haiku");
-        let run = |w| benchmarks::run(&h.conn, &h.settings, "claude:default@haiku", "mut-03", Some(&editor(w))).unwrap();
-        let ok = run(Some("def add(a, b):\n    return a + b\n"));
-        let wrong = run(Some("def add(a, b):\n    return a - b\n"));
-        let nothing = run(None);
-        assert!(ok["passed"] == true && wrong["passed"] == false && nothing["passed"] == false, "{ok} {wrong} {nothing}");
-        assert_eq!(wrong["failure_type"], "MODEL");
-        assert!(["MODEL", "VERIFICATION"].contains(&nothing["failure_type"].as_str().unwrap()));
-        assert!(!benchmarks::fixture_repo(&h.settings.home).unwrap().join("mathx.py").exists()); // fixture never mutated
+        h.conn.execute("INSERT INTO permissions(permission_id, subject, capability, granted_by, expires_at, created_at) VALUES (?,?,?,?,?,?)",
+                       ["perm_1", "a:1", "write", "sovereign", "2000-01-01T00:00:00Z", &db::now()]).unwrap();
+        assert_eq!(crate::maintenance::run(&h.conn, None).unwrap()["expired_permissions"], 1);
+        assert_eq!(crate::maintenance::run(&h.conn, None).unwrap()["expired_permissions"], 0); // already recorded, not re-announced
     }
 }
 

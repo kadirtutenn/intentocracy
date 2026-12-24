@@ -1,6 +1,6 @@
 """Sovereign-editable routing policy + the router's mechanism catalogue (GET /router/overview, POST /router/policy).
 
-Stored as one versioned config key (`router.operator_policy` in config_versions, like night.enabled / plane.mode.*), so every
+Stored as one versioned config key (`router.operator_policy` in config_versions, like plane.mode.*), so every
 change is reversible and also an event. The policy can only STEER choices among agents that already passed the
 constitutional, permission, health and breaker gates; it never widens eligibility."""
 from . import db, ollaya, registry

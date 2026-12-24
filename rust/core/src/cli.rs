@@ -352,7 +352,6 @@ fn specs() -> Vec<Sub> {
         sub("audit", "who acted, under which mandate, with which permissions", vec![pos("run_id")], vec![]),
         mutating("agent", "agent lanes", vec![pos("agent_id")], vec![O { choices: &["on", "off"], req: true, ..vs("unfiltered") }]),
         mutating("replay", "shadow / coverage replays (evidence only, never applied)", vec![], vec![od("enqueue", T::I, "0"), od("run", T::I, "0")]),
-        mutating("night", "Night Ministry: bounded background evaluation", vec![pch("action", &["status", "tick", "enable", "disable"])], vec![]),
         mutating("improvements", "self-improvement ledger (tunings and proposals)", vec![], vec![vs("rollback"), vs("approve"), vs("reject")]),
         sub("graph", "development task graph: next / show / mark / add / step",
             vec![P { optional: true, default: Some("summary"), ..pch("action", &["summary", "next", "show", "mark", "step", "add"]) }, popt("key"), popt("state")],
@@ -1036,14 +1035,6 @@ fn cmd_agent(a: &Args, cx: &mut Cx) -> R<i32> {
     Ok(0)
 }
 
-fn cmd_night(a: &Args, cx: &mut Cx) -> R<i32> {
-    let c = need(plane(a, cx)?)?;
-    let action = a.req("action");
-    let v = if action == "status" { c.get("/night")? } else { c.post(&format!("/night/{action}"), json!({}), (cx.s.run_timeout_s + 60) as f64)? };
-    print_obj(cx, &v, true);
-    Ok(0)
-}
-
 fn cmd_improvements(a: &Args, cx: &mut Cx) -> R<i32> {
     let c = need(plane(a, cx)?)?;
     for verb in ["rollback", "approve", "reject"] {
@@ -1299,7 +1290,6 @@ pub fn run_with(argv: &[String], s: &Settings, out: &mut dyn Write, err: &mut dy
         "revoke" => cmd_revoke(&a, &mut cx),
         "audit" => cmd_audit(&a, &mut cx),
         "agent" => cmd_agent(&a, &mut cx),
-        "night" => cmd_night(&a, &mut cx),
         "improvements" => cmd_improvements(&a, &mut cx),
         "session" => cmd_session(&a, &mut cx),
         "graph" => cmd_graph(&a, &mut cx),

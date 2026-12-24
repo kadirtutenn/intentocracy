@@ -22,7 +22,8 @@ os.environ["INTENTOCRACY_EMBEDDING_BACKEND"] = "none"
 os.environ.setdefault("INTENTOCRACY_RUN_TIMEOUT_SECONDS", "600")   # fixed in advance: the per-attempt time limit of this suite
 sys.path[:0] = [str(HERE.parents[1] / "src"), str(HERE.parent / "replay")]
 
-from intentocracy import adapters, benchmarks, db, registry, verify  # noqa: E402
+import benchmarks  # noqa: E402  (evals/discrim/benchmarks.py)
+from intentocracy import adapters, db, registry, verify  # noqa: E402
 from intentocracy.config import load_settings  # noqa: E402
 
 SHOWN = "python3 smoke.py"
