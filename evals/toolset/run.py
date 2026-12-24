@@ -17,9 +17,11 @@ WORK = Path(os.environ.get("TOOLSET_WORK", HERE / ".work")).resolve()
 os.environ["INTENTOCRACY_HOME"] = str(WORK / "home")          # set before the project reads it
 os.environ["INTENTOCRACY_VAULT"] = str(WORK / "no-vault")
 os.environ["INTENTOCRACY_EMBEDDING_BACKEND"] = "none"
-sys.path.insert(0, str(HERE.parents[1] / "src"))
+sys.path[:0] = [str(HERE.parents[1] / "src"), str(HERE.parent / "discrim")]
 
-from intentocracy import adapters, benchmarks, db, registry  # noqa: E402
+import benchmarks  # noqa: E402  (evals/discrim/benchmarks.py)
+import tasks  # noqa: E402  (evals/toolset/tasks.py)
+from intentocracy import adapters, db, registry  # noqa: E402
 from intentocracy.config import load_settings  # noqa: E402
 
 # Fixed in advance. note(imara): PENDING scale-up = more keys (20 mut + 12 hard exist) and >1 run per cell; 8 pairs is a pilot.
@@ -56,7 +58,7 @@ def one(conn, settings, key, arm, run):
         return seen["res"]
 
     set_arm(arm)
-    benchmarks.execute = spy
+    benchmarks.execute, benchmarks.BENCHMARKS, benchmarks.fixture_repo = spy, tasks.BENCHMARKS, tasks.fixture_repo
     out = benchmarks.run(conn, settings, AGENT, key, run=run)
     res, u = seen["res"], seen["res"].usage or {}
     (WORK / "raw").mkdir(exist_ok=True)
